@@ -35,6 +35,8 @@ function armar(ficha: IReporteFicha | null, oficial: FichaOficialPersistida | nu
   const repository = {
     findFichaByIdParaExport: jest.fn(() => Promise.resolve(ficha)),
     findFichaOficial: jest.fn(() => Promise.resolve(oficial)),
+    findFichaByIdParaExportInterno: jest.fn(() => Promise.resolve(ficha)),
+    findFichaOficialInterno: jest.fn(() => Promise.resolve(oficial)),
   };
   const generador = {
     generatePdfFromTemplate: jest.fn((..._args: unknown[]) => Promise.resolve(Buffer.from('%PDF'))),
@@ -193,5 +195,38 @@ describe('ReporteService.enviarFichaPorCorreo — el correo lleva el mismo PDF q
     await expect(servicio.enviarFichaPorCorreo('f1', sesion)).rejects.toThrow(/correo registrado/);
     expect(generador.generatePdfFromTemplate).not.toHaveBeenCalled();
     expect(mailer.sendResumenFichaEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('ReporteService.generarPdfDeFichaParaEnvio', () => {
+  it('genera el PDF sin aplicar el filtro de alcance', async () => {
+    const { servicio, repository, generador } = armar(fichaLegada('DOCENTE'));
+
+    const pdf = await servicio.generarPdfDeFichaParaEnvio('f1');
+
+    expect(pdf.toString()).toBe('%PDF');
+    expect(repository.findFichaByIdParaExportInterno).toHaveBeenCalledWith('f1');
+    expect(repository.findFichaOficialInterno).toHaveBeenCalledWith('f1');
+    expect(repository.findFichaByIdParaExport).not.toHaveBeenCalled();
+    expect(repository.findFichaOficial).not.toHaveBeenCalled();
+    expect(generador.generatePdfFromTemplate.mock.calls[0]?.[0]).toBe('ficha-docente-oficial');
+  });
+
+  it('falla con 404 si la ficha no existe', async () => {
+    const { servicio } = armar(null);
+
+    await expect(servicio.generarPdfDeFichaParaEnvio('f1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('exportarFichaPDF sigue verificando el alcance con la sesión', async () => {
+    const { servicio, repository } = armar(fichaLegada('DOCENTE'));
+
+    await servicio.exportarFichaPDF('f1', sesion);
+
+    expect(repository.findFichaByIdParaExport).toHaveBeenCalledWith('f1', sesion);
+    expect(repository.findFichaOficial).toHaveBeenCalledWith('f1', sesion);
+    expect(repository.findFichaByIdParaExportInterno).not.toHaveBeenCalled();
   });
 });

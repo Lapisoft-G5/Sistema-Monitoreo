@@ -17,7 +17,10 @@ import {
 } from './ficha-oficial-docente.builder.js';
 import { construirFichaOficialDirectivo } from './ficha-oficial-directivo.builder.js';
 import { construirFichaOficialEib } from './ficha-oficial-eib.builder.js';
-import { completarImagenes } from './ficha-oficial-docente.imagenes.js';
+import {
+  completarImagenes,
+  type FichaOficialPersistida,
+} from './ficha-oficial-docente.imagenes.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { MailerService } from '../../../shared/mailer/mailer.service.js';
 
@@ -98,12 +101,34 @@ export class ReporteService {
     const f = await this.repository.findFichaByIdParaExport(id, session);
     if (!f) throw new NotFoundException(`Ficha ${id} no encontrada o sin acceso.`);
 
+    return this.generarPdf(id, f, (fichaId) => this.repository.findFichaOficial(fichaId, session));
+  }
+
+  /**
+   * El PDF de una ficha SIN filtro de alcance, para el envío automático por correo.
+   *
+   * Es de uso interno: lo llama el listener, que corre en segundo plano y no tiene
+   * una sesión con la que acotar. Nunca debe exponerse por un controlador; quien
+   * pide un PDF por HTTP pasa por `exportarFichaPDF`, que sí verifica el alcance.
+   */
+  async generarPdfDeFichaParaEnvio(id: string): Promise<Buffer> {
+    const f = await this.repository.findFichaByIdParaExportInterno(id);
+    if (!f) throw new NotFoundException(`Ficha ${id} no encontrada.`);
+
+    return this.generarPdf(id, f, (fichaId) => this.repository.findFichaOficialInterno(fichaId));
+  }
+
+  private async generarPdf(
+    id: string,
+    f: IReporteFicha,
+    cargarOficial: (id: string) => Promise<FichaOficialPersistida | null>,
+  ): Promise<Buffer> {
     // Las fichas docente, directiva y EIB se imprimen en el formulario oficial de la UGEL. Los demás
     // instrumentos conservan por ahora su plantilla.
     if (f.instrumento === 'DOCENTE') {
       return this.exportarFichaOficial(
         id,
-        session,
+        cargarOficial,
         'ficha-docente-oficial',
         construirFichaOficialDocente,
       );
@@ -111,13 +136,18 @@ export class ReporteService {
     if (f.instrumento === 'DIRECTIVO') {
       return this.exportarFichaOficial(
         id,
-        session,
+        cargarOficial,
         'ficha-directivo-oficial',
         construirFichaOficialDirectivo,
       );
     }
     if (f.instrumento === 'DOCENTE_EIB') {
-      return this.exportarFichaOficial(id, session, 'ficha-eib-oficial', construirFichaOficialEib);
+      return this.exportarFichaOficial(
+        id,
+        cargarOficial,
+        'ficha-eib-oficial',
+        construirFichaOficialEib,
+      );
     }
 
     // Mapear al modelo que espera Handlebars
@@ -186,11 +216,11 @@ export class ReporteService {
 
   private async exportarFichaOficial(
     id: string,
-    session: SessionScope,
+    cargarOficial: (id: string) => Promise<FichaOficialPersistida | null>,
     plantilla: string,
     construir: (raw: FichaOficialRaw) => object,
   ): Promise<Buffer> {
-    const persistida = await this.repository.findFichaOficial(id, session);
+    const persistida = await cargarOficial(id);
     if (!persistida) throw new NotFoundException(`Ficha ${id} no encontrada o sin acceso.`);
 
     const ficha = construir(await completarImagenes(persistida));

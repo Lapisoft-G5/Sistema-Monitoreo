@@ -235,18 +235,30 @@ export class PrismaReporteRepository implements ReporteRepository {
     id: string,
     session: SessionScope,
   ): Promise<FichaOficialPersistida | null> {
+    if (!(await this.fichaEnAlcance(id, session))) return null;
+    return this.cargarFichaOficial(id);
+  }
+
+  async findFichaOficialInterno(id: string): Promise<FichaOficialPersistida | null> {
+    return this.cargarFichaOficial(id);
+  }
+
+  /** Si la ficha existe y la sesión tiene alcance sobre ella. */
+  private async fichaEnAlcance(id: string, session: SessionScope): Promise<boolean> {
+    const scope = this.scopeFilter.forFicha(this.toScopeContext(session));
+    const allowed = await this.prisma.fichaMonitoreo.findFirst({
+      where: { id, ...scope },
+      select: { id: true },
+    });
+    return allowed !== null;
+  }
+
+  private async cargarFichaOficial(id: string): Promise<FichaOficialPersistida | null> {
     const f = await this.prisma.fichaMonitoreo.findUnique({
       where: { id },
       include: INCLUDE_FICHA_OFICIAL,
     });
     if (!f) return null;
-
-    const scope = this.scopeFilter.forFicha(this.toScopeContext(session));
-    const allowed = await this.prisma.fichaMonitoreo.findFirst({
-      where: { id: f.id, ...scope },
-      select: { id: true },
-    });
-    if (!allowed) return null;
 
     // El director y el lema no cuelgan de la ficha: el primero es quien ocupa hoy
     // ese cargo en la institución, el segundo el del año académico de la ficha.
@@ -265,6 +277,15 @@ export class PrismaReporteRepository implements ReporteRepository {
   }
 
   async findFichaByIdParaExport(id: string, session: SessionScope): Promise<IReporteFicha | null> {
+    if (!(await this.fichaEnAlcance(id, session))) return null;
+    return this.cargarFichaParaExport(id);
+  }
+
+  async findFichaByIdParaExportInterno(id: string): Promise<IReporteFicha | null> {
+    return this.cargarFichaParaExport(id);
+  }
+
+  private async cargarFichaParaExport(id: string): Promise<IReporteFicha | null> {
     const f = await this.prisma.fichaMonitoreo.findUnique({
       where: { id },
       include: {
@@ -308,14 +329,6 @@ export class PrismaReporteRepository implements ReporteRepository {
       },
     });
     if (!f) return null;
-
-    // Validar scope: si la ficha no matchea el filtro del usuario, no tiene acceso.
-    const scope = this.scopeFilter.forFicha(this.toScopeContext(session));
-    const allowed = await this.prisma.fichaMonitoreo.findFirst({
-      where: { id: f.id, ...scope },
-      select: { id: true },
-    });
-    if (!allowed) return null;
 
     return fromPrismaFichaReporte(f);
   }

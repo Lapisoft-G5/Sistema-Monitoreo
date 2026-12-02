@@ -20,6 +20,7 @@ import { Badge } from '@shared/ui/badge';
 import { Input } from '@shared/ui/input';
 import { Label } from '@shared/ui/label';
 import { cn } from '@shared/lib/utils';
+import { SugerenciaCorreo } from '@features/perfil/ui/SugerenciaCorreo';
 
 export const PerfilPage = () => {
   const navigate = useNavigate();
@@ -436,6 +437,7 @@ export const PerfilPage = () => {
                         {errors.correo}
                       </span>
                     )}
+                    <SugerenciaCorreo correo={correo} onAplicar={setCorreo} />
                   </div>
 
                   {/* Número de Celular */}

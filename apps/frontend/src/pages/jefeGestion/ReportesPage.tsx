@@ -120,6 +120,7 @@ export const ReportesPage = () => {
         institucionId: f.institucionId,
         evaluadoId: f.evaluadoId,
         correoEnviado: f.correoEnviado,
+        firmas: f.firmas,
         horaInicio: f.horaInicio,
         horaFin: f.horaFin,
       }));

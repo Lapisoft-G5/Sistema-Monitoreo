@@ -54,7 +54,10 @@ export interface BackendReportVisit extends Cronograma {
   nivelLogro?: string;
   promedio?: number;
   puntajeTotal?: number;
+  /** Sólo dice que el PDF salió por correo al evaluado; no es el estado de la ficha. */
   correoEnviado?: boolean;
+  /** Firmas estampadas en la ficha; el listado del backend ya las trae. */
+  firmas?: { rolFirmante: string }[];
   horaInicio?: string;
   horaFin?: string;
   anioAcademico?: number;

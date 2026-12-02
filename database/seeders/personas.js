@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import bcrypt from '../../apps/backend/node_modules/bcrypt/bcrypt.js';
 import { prisma } from './_lib/prisma.js';
+import { datosUpsertPersona } from './_lib/correo.js';
 
 /**
  * Personas, usuarios, especialistas y docentes REALES de UGEL Lampa.
@@ -338,16 +339,11 @@ function cargarNexusPersonas() {
       }
       const especialidadPrincipal = especialidades[0]?.nombre || null;
 
-      const cleanFirst = nombres.split(' ')[0].toLowerCase().replace(/[^a-z]/g, '');
-      const cleanLast = patero.toLowerCase().replace(/[^a-z]/g, '');
-      const email = `${cleanFirst}.${cleanLast}_${dni.slice(-4)}@ugel.gob.pe`;
-
       if (!nexusMap.has(dni)) {
         nexusMap.set(dni, {
           dni,
           firstName: nombres,
           lastName: apellidos,
-          email,
           role,
           nivelEducativo: levelNorm,
           condicionLaboral: situacion.charAt(0).toUpperCase() + situacion.slice(1).toLowerCase(),
@@ -453,21 +449,12 @@ export async function seedPersonas(ctx) {
     const hash = getPasswordHash(u.dni, u.role);
     const isFirstLogin = u.role === 'superusuario' && process.env.SUPERADMIN_PASSWORD ? false : true;
 
+    // El correo solo se escribe al crear y solo si la fuente lo trae; nunca en update.
+    const { update: personaUpdate, create: personaCreate } = datosUpsertPersona(u);
     const persona = await prisma.persona.upsert({
       where: { dni: u.dni },
-      update: {
-        nombres: u.firstName,
-        apellidos: u.lastName,
-        correo: u.email,
-        telefono: u.phone || null,
-      },
-      create: {
-        dni: u.dni,
-        nombres: u.firstName,
-        apellidos: u.lastName,
-        correo: u.email,
-        telefono: u.phone || null,
-      },
+      update: personaUpdate,
+      create: personaCreate,
     });
 
     await prisma.usuario.upsert({

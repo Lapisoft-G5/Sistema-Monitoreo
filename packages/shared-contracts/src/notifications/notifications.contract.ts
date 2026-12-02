@@ -5,7 +5,7 @@
  * se intenta con el MailerService, pero su fallo no rompe la notificación in-app.
  */
 
-export type NotificacionTipo = 'ALERTA_INSTITUCION';
+export type NotificacionTipo = 'ALERTA_INSTITUCION' | 'FICHA_PENDIENTE_DE_FIRMA';
 
 /**
  * Destinatarios posibles de una alerta de institución.

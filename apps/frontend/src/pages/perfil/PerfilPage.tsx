@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useId, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   User as UserIcon,
@@ -20,10 +21,12 @@ import { Badge } from '@shared/ui/badge';
 import { Input } from '@shared/ui/input';
 import { Label } from '@shared/ui/label';
 import { cn } from '@shared/lib/utils';
+import { PERFIL_QUERY_KEY } from '@features/perfil/api/use-perfil';
 import { SugerenciaCorreo } from '@features/perfil/ui/SugerenciaCorreo';
 
 export const PerfilPage = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, setUser } = useUser();
   const userRef = useRef(user);
 
@@ -52,6 +55,7 @@ export const PerfilPage = () => {
       .getPerfil()
       .then((res) => {
         if (isMounted && res.ok && res.data) {
+          queryClient.setQueryData(PERFIL_QUERY_KEY, res.data);
           setPerfil(res.data);
           const fetchedCorreo = res.data.correo ?? '';
           const fetchedCelular = res.data.telefono ?? '';
@@ -77,7 +81,7 @@ export const PerfilPage = () => {
     return () => {
       isMounted = false;
     };
-  }, [setUser]);
+  }, [setUser, queryClient]);
 
   const handleStartEdit = () => {
     setCorreo(perfil?.correo ?? user?.correo ?? '');
@@ -137,6 +141,8 @@ export const PerfilPage = () => {
       }
 
       if (res.data) {
+        // Actualiza el perfil compartido: el aviso de "completa tu correo" se oculta al instante
+        queryClient.setQueryData(PERFIL_QUERY_KEY, res.data);
         setPerfil(res.data);
         setCorreo(res.data.correo ?? '');
         setCelular(res.data.telefono ?? '');

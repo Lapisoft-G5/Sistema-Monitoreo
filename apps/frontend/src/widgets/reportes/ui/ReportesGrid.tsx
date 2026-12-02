@@ -121,7 +121,11 @@ export const ReportesGrid = ({
 
   // La plantilla se carga por id de la ficha, lo que funciona con `monitoreo:read`
   // y por lo tanto también para el docente evaluado.
-  const plantillaDeLaFicha = usePlantilla(fichaDelBackend?.plantillaId).data;
+  const {
+    data: plantillaDeLaFicha,
+    isLoading: cargandoPlantilla,
+    isError: errorDePlantilla,
+  } = usePlantilla(fichaDelBackend?.plantillaId);
 
   const plantillaActiva = useMemo(() => {
     if (!visitaAbierta) return null;
@@ -326,7 +330,7 @@ export const ReportesGrid = ({
           queda mostrar la carga o el aviso de que no se pudo recuperar. */}
       {!!visitaAbierta && !fichaLista && (
         <FichaNoDisponible
-          cargando={cargandoFicha && !errorDeFicha}
+          cargando={(cargandoFicha && !errorDeFicha) || (cargandoPlantilla && !errorDePlantilla)}
           onCerrar={cerrarFicha}
         />
       )}

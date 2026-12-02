@@ -391,6 +391,50 @@ export class MailerService {
     await this.sendMail(to, subject, text, html, attachments);
   }
 
+  /**
+   * Aviso al monitor de que la ficha quedó firmada por ambas partes, con el PDF
+   * adjunto. El texto de `sendResumenFichaEmail` habla al evaluado, por eso no sirve.
+   */
+  async sendFichaFirmadaMonitorEmail(
+    to: string,
+    monitorNombre: string,
+    evaluadoNombre: string,
+    pdfBuffer: Buffer,
+    pdfFileName: string,
+  ): Promise<void> {
+    const subject = 'Ficha de Monitoreo firmada - UGEL Lampa';
+    const text =
+      `SISTEMA DE MONITOREO - UGEL LAMPA\n` +
+      `Ficha de Monitoreo firmada\n` +
+      `============================================================\n\n` +
+      `Estimado(a) ${monitorNombre}:\n\n` +
+      `La ficha de monitoreo de ${evaluadoNombre} ya cuenta con la firma del evaluador y del evaluado.\n\n` +
+      `Adjuntamos el informe oficial firmado (${pdfFileName}).\n\n` +
+      `------------------------------------------------------------\n` +
+      `UGEL Lampa - Sistema de Monitoreo\n` +
+      `Este mensaje fue generado automáticamente. Por favor no responder a este remitente.`;
+
+    const contentHtml = `
+      <p style="margin: 0 0 16px 0; font-size: 15px; color: #1e293b;">Estimado(a) <strong>${monitorNombre}</strong>:</p>
+      <p style="margin: 0 0 20px 0; color: #334155; font-size: 14px; line-height: 1.6;">
+        La ficha de monitoreo de <strong>${evaluadoNombre}</strong> ya cuenta con la firma del evaluador y del evaluado.
+      </p>
+      <p style="margin: 0; font-size: 13px; color: #475569;">
+        <strong>Archivo adjunto:</strong> <span style="color: #0f172a; font-weight: 600;">${pdfFileName}</span>
+      </p>
+    `;
+
+    const html = this.wrapHtmlTemplate(
+      subject,
+      'Ficha de Monitoreo firmada - UGEL Lampa',
+      contentHtml,
+    );
+
+    await this.sendMail(to, subject, text, html, [
+      { filename: pdfFileName, content: pdfBuffer, contentType: 'application/pdf' },
+    ]);
+  }
+
   async sendNotificacionEmail(
     to: string,
     titulo: string,

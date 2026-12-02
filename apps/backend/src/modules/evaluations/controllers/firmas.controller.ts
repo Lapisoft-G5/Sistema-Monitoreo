@@ -17,7 +17,9 @@ import {
   NotFoundException,
   StreamableFile,
   Header,
+  Logger,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { createReadStream } from 'fs';
 import { access } from 'fs/promises';
 import * as path from 'path';
@@ -68,10 +70,13 @@ import { CargoNombre } from '../../../common/enums/cargo.enum.js';
 @Controller('fichas')
 @UseGuards(AuthGuard, PermissionsGuard)
 export class FirmasController {
+  private readonly logger = new Logger(FirmasController.name);
+
   constructor(
     private readonly storageService: StorageService,
     private readonly prisma: PrismaService,
     private readonly scopeFilter: ScopeFilter,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private contextoDeAlcance(req: AuthenticatedRequest): ScopeContext {
@@ -406,6 +411,23 @@ export class FirmasController {
           where: { id: ficha.id },
           data: { estado: 'FINALIZADO' },
         });
+
+        /**
+         * El PDF firmado se envía por correo cuando ya constan las dos partes. Sólo
+         * la firma de una de ellas dispara el aviso: la del director llega después,
+         * con la ficha ya cerrada, y volvería a emitirlo. Que el aviso falle no
+         * puede deshacer una firma ya guardada.
+         */
+        if (rolFirmante !== 'DIRECTOR') {
+          try {
+            this.eventEmitter.emit('ficha.firmada-completa', {
+              fichaId: ficha.id,
+              usuarioId: userId,
+            });
+          } catch (error) {
+            this.logger.error(`No se pudo emitir ficha.firmada-completa (${ficha.id})`, error);
+          }
+        }
       }
 
       return {

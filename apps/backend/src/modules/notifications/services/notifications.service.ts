@@ -10,6 +10,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { MailerService } from '../../../shared/mailer/mailer.service.js';
 import { CrearAlertaDistritoDto, CrearAlertaInstitucionDto } from '../dto/crear-alerta.dto.js';
 import { RoleCode } from '../../../common/enums/role.enum.js';
+import { horaCorta } from './hora-corta.js';
 import { separarAutonotificacion } from './autonotificacion.helper.js';
 import { CargoNombre } from '../../../common/enums/cargo.enum.js';
 import { DESTINATARIO_ALERTA } from '../constants/destinatario-alerta.js';
@@ -289,7 +290,7 @@ export class NotificationsService {
         : 'Un usuario';
 
       const titulo = `Solicitud de Reprogramación - ${ieNombre}`;
-      const mensaje = `${solicitanteNombre} ha solicitado reprogramar la visita a la IE ${ieNombre} (${fechaOrigStr}). Nueva fecha propuesta: ${fechaPropStr} a las ${s.horaPropuesta}. Justificación: ${s.justificacion}`;
+      const mensaje = `${solicitanteNombre} ha solicitado reprogramar la visita a la IE ${ieNombre} (${fechaOrigStr}). Nueva fecha propuesta: ${fechaPropStr} a las ${horaCorta(s.horaPropuesta) ?? s.horaPropuesta}. Justificación: ${s.justificacion}`;
 
       const destinatarios: NotifRecipient[] = [];
 
@@ -368,7 +369,7 @@ export class NotificationsService {
         : `Reprogramación RECHAZADA - ${ieNombre}`;
 
       const mensaje = esAprobado
-        ? `La solicitud de reprogramación para la visita a la IE ${ieNombre} (${fechaOrigStr}) ha sido APROBADA. La nueva fecha programada es el ${fechaPropStr} a las ${s.horaPropuesta}.`
+        ? `La solicitud de reprogramación para la visita a la IE ${ieNombre} (${fechaOrigStr}) ha sido APROBADA. La nueva fecha programada es el ${fechaPropStr} a las ${horaCorta(s.horaPropuesta) ?? s.horaPropuesta}.`
         : `La solicitud de reprogramación para la visita a la IE ${ieNombre} (${fechaOrigStr}) ha sido RECHAZADA.${comentario ? ' Motivo: ' + comentario : ''}`;
 
       const destinatarios: NotifRecipient[] = [];
@@ -429,7 +430,7 @@ export class NotificationsService {
         : '';
 
       const titulo = `Visita Reprogramada - ${ieNombre}`;
-      const mensaje = `El cronograma de visita a la IE ${ieNombre} ha sido reprogramado / actualizado. Nueva fecha: ${fechaStr} a las ${c.horaInicio}. Estado: ${c.estado}.`;
+      const mensaje = `El cronograma de visita a la IE ${ieNombre} ha sido reprogramado / actualizado. Nueva fecha: ${fechaStr} a las ${horaCorta(c.horaInicio) ?? c.horaInicio}. Estado: ${c.estado}.`;
 
       const destinatarios: { usuarioId: string; correo?: string | null }[] = [];
 

@@ -26,3 +26,27 @@ describe('MailerService — correo de ficha firmada al monitor', () => {
     expect(text).toContain('https://monitoreo.test/login');
   });
 });
+
+describe('MailerService — registro del envío', () => {
+  it('registra la respuesta del servidor SMTP, no solo que no hubo excepción', async () => {
+    const config = { get: () => undefined, getOrThrow: () => 'x' } as unknown as ConfigService;
+    const service = new MailerService(config);
+    const sendMail = jest.fn(() =>
+      Promise.resolve({
+        accepted: ['a@test.pe'],
+        rejected: [],
+        response: '250 2.0.0 OK 123 - gsmtp',
+        messageId: '<id@test>',
+      }),
+    );
+    (service as unknown as { transporter: unknown }).transporter = { sendMail };
+    const log = jest.spyOn(service['logger'], 'log').mockImplementation(() => undefined);
+
+    await service.sendMail('a@test.pe', 'Asunto', 'texto', '<p>html</p>');
+
+    const mensaje = String(log.mock.calls[0][0]);
+    expect(mensaje).toContain('250 2.0.0 OK 123 - gsmtp');
+    expect(mensaje).toContain('<id@test>');
+    expect(mensaje).toContain('a@test.pe');
+  });
+});

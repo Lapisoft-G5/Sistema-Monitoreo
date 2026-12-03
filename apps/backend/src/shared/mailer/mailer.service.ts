@@ -2,6 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 
+interface ResultadoEnvioSmtp {
+  accepted: string[];
+  rejected: string[];
+  response: string;
+  messageId: string;
+}
+
 @Injectable()
 export class MailerService {
   private readonly logger = new Logger(MailerService.name);
@@ -112,7 +119,7 @@ export class MailerService {
   ): Promise<void> {
     if (this.transporter) {
       try {
-        await this.transporter.sendMail({
+        const info = (await this.transporter.sendMail({
           from: this.emailFrom,
           to,
           subject,
@@ -123,8 +130,10 @@ export class MailerService {
             'X-Auto-Response-Suppress': 'All',
             'Auto-Submitted': 'auto-generated',
           },
-        });
-        this.logger.log(`Correo enviado exitosamente a: ${to}`);
+        })) as ResultadoEnvioSmtp;
+        this.logger.log(
+          `Correo enviado exitosamente a: ${to} (aceptados: ${JSON.stringify(info.accepted)}, rechazados: ${JSON.stringify(info.rejected)}, respuesta SMTP: ${info.response}, id: ${info.messageId})`,
+        );
       } catch (error) {
         this.logger.error(`Fallo al enviar correo a ${to}:`, error);
         throw error;

@@ -402,6 +402,8 @@ export class MailerService {
     pdfBuffer: Buffer,
     pdfFileName: string,
   ): Promise<void> {
+    const loginUrl = `${this.configService.getOrThrow<string>('FRONTEND_URL')}/login`;
+
     const subject = 'Ficha de Monitoreo firmada - UGEL Lampa';
     const text =
       `SISTEMA DE MONITOREO - UGEL LAMPA\n` +
@@ -410,6 +412,7 @@ export class MailerService {
       `Estimado(a) ${monitorNombre}:\n\n` +
       `La ficha de monitoreo de ${evaluadoNombre} ya cuenta con la firma del evaluador y del evaluado.\n\n` +
       `Adjuntamos el informe oficial firmado (${pdfFileName}).\n\n` +
+      `Para consultar sus monitoreos, puede acceder al sistema:\n${loginUrl}\n\n` +
       `------------------------------------------------------------\n` +
       `UGEL Lampa - Sistema de Monitoreo\n` +
       `Este mensaje fue generado automáticamente. Por favor no responder a este remitente.`;
@@ -422,6 +425,16 @@ export class MailerService {
       <p style="margin: 0; font-size: 13px; color: #475569;">
         <strong>Archivo adjunto:</strong> <span style="color: #0f172a; font-weight: 600;">${pdfFileName}</span>
       </p>
+
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 28px 0 8px 0;">
+        <tr>
+          <td align="center">
+            <a href="${loginUrl}" style="background-color: #990537; color: #ffffff; padding: 14px 28px; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 6px; display: inline-block;">
+              Acceder al Sistema
+            </a>
+          </td>
+        </tr>
+      </table>
     `;
 
     const html = this.wrapHtmlTemplate(

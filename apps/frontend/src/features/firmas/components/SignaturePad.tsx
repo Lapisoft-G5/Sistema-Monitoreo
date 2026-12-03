@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import SignatureCanvas from 'react-signature-canvas';
 import { Button } from '@/shared/ui/button';
+import { recortarCanvas } from '../lib/recortar-canvas';
 
 interface SignaturePadProps {
   onSave: (blob: Blob) => void;
@@ -45,9 +46,10 @@ export function SignaturePad({ onSave, onCancel }: SignaturePadProps) {
     }
     
     try {
-      // Usamos el canvas principal si el trimmed falla
-      const canvasToSave = padRef.current?.getTrimmedCanvas() || padRef.current?.getCanvas();
-      
+      // Recorte propio: `getTrimmedCanvas()` de la librería rompe en Vite (interop CJS/ESM).
+      const canvas = padRef.current?.getCanvas();
+      const canvasToSave = canvas ? recortarCanvas(canvas) : undefined;
+
       canvasToSave?.toBlob((blob) => {
         if (blob) {
           onSave(blob);

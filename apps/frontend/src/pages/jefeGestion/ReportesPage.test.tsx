@@ -51,7 +51,7 @@ vi.mock('@widgets/reportes', () => ({
 
 describe('ReportesPage — filtro por monitor', () => {
   beforeEach(() => {
-    h.user = { role: 'director_institucion', institucion: 'ie-1', especialistaId: undefined };
+    h.user = { role: 'director_institucion', institucion: 'ie-1', especialistaId: undefined, docenteId: undefined };
     h.fichas = [
       {
         id: 'f-1',
@@ -112,7 +112,7 @@ describe('ReportesPage — filtro por monitor', () => {
   });
 
   it('un monitor de campo (coordinador pedagógico) no ve el selector de Monitor porque solo ve lo propio', () => {
-    h.user = { role: 'coordinador_pedagogico', institucion: 'ie-1', especialistaId: 'm-coord' };
+    h.user = { role: 'coordinador_pedagogico', institucion: 'ie-1', especialistaId: 'm-coord', docenteId: undefined };
     renderPage();
 
     expect(h.gridProps.setFilterMonitor).toBeUndefined();

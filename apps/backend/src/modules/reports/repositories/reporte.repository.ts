@@ -56,6 +56,11 @@ export abstract class ReporteRepository {
     id: string,
     session: SessionScope,
   ): Promise<FichaOficialPersistida | null>;
+  /**
+   * Igual que `findFichaOficial` pero SIN filtro de alcance. Sólo para procesos
+   * internos sin sesión (el envío automático por correo); nunca desde un controlador.
+   */
+  abstract findFichaOficialInterno(id: string): Promise<FichaOficialPersistida | null>;
   abstract findFichasCompletadas(
     filters: QueryFichasCompletadas,
     session: SessionScope,
@@ -68,6 +73,8 @@ export abstract class ReporteRepository {
     id: string,
     session: SessionScope,
   ): Promise<IReporteFicha | null>;
+  /** Ver `findFichaOficialInterno`: la misma lectura sin filtro de alcance. */
+  abstract findFichaByIdParaExportInterno(id: string): Promise<IReporteFicha | null>;
   abstract findAnalisisDesempenos(
     filters: QueryFichasCompletadas,
     session: SessionScope,

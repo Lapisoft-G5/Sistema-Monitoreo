@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ComponentProps } from 'react';
 import { ReportesGrid, type BackendReportVisit } from './ReportesGrid';
 
 /**
@@ -63,7 +64,7 @@ function montar(plantillas: unknown[] = []) {
     añosDisponibles: [],
     isAnyFilterActive: false,
     handleClearFilters: vi.fn(),
-    plantillas,
+    plantillas: plantillas as ComponentProps<typeof ReportesGrid>['plantillas'],
     isEvaluatedView: true,
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -130,6 +130,9 @@ export const ReportesGrid = ({
   const plantillaActiva = useMemo(() => {
     if (!visitaAbierta) return null;
     if (plantillaDeLaFicha) return plantillaDeLaFicha;
+    // Mientras la plantilla real carga no hay plantilla: el respaldo por tipo puede
+    // ser la equivocada (regular vs EIB) y abriría la ficha con ella.
+    if (cargandoPlantilla) return null;
 
     // El instrumento de la ficha nombra su plantilla. Antes se deducía con una
     // cadena de ternarios sobre `tipo`, que no distingue la EIB de la regular.
@@ -143,7 +146,7 @@ export const ReportesGrid = ({
       plantillas[0] ||
       null
     );
-  }, [plantillaDeLaFicha, visitaAbierta, plantillas]);
+  }, [plantillaDeLaFicha, cargandoPlantilla, visitaAbierta, plantillas]);
 
   /**
    * El estado del formulario sale de la ficha del backend, o no sale.
@@ -190,11 +193,16 @@ export const ReportesGrid = ({
     enabled: !!visitaParaImprimir,
   });
 
-  const plantillaDeLaFichaImprimir = usePlantilla(fichaParaImprimir?.plantillaId).data;
+  const { data: plantillaDeLaFichaImprimir, isLoading: cargandoPlantillaImprimir } = usePlantilla(
+    fichaParaImprimir?.plantillaId,
+  );
 
   const plantillaImprimirActiva = useMemo(() => {
     if (!visitaParaImprimir) return null;
     if (plantillaDeLaFichaImprimir) return plantillaDeLaFichaImprimir;
+    // Misma carrera que al abrir la ficha: no imprimir con el respaldo por tipo
+    // mientras la plantilla real carga.
+    if (cargandoPlantillaImprimir) return null;
 
     const tipoBuscado = PLANTILLA_DE_INSTRUMENTO[visitaParaImprimir.instrumento ?? 'DOCENTE'];
     return (
@@ -206,7 +214,7 @@ export const ReportesGrid = ({
       plantillas[0] ||
       null
     );
-  }, [plantillaDeLaFichaImprimir, visitaParaImprimir, plantillas]);
+  }, [plantillaDeLaFichaImprimir, cargandoPlantillaImprimir, visitaParaImprimir, plantillas]);
 
   const estadoFichaImprimir = useMemo(
     () => (fichaParaImprimir ? fichaAEstadoFormulario(fichaParaImprimir) : null),

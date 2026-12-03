@@ -45,7 +45,7 @@ vi.mock('./grid/TarjetaReporte', () => ({
 
 const visita = { id: 'ficha-1', nivelLogro: 'LOGRO_ESPERADO', instrumento: 'DOCENTE' } as never;
 
-function montar() {
+function montar(plantillas: unknown[] = []) {
   const props = {
     filteredVisits: [visita as BackendReportVisit],
     viewMode: 'GRID' as const,
@@ -63,7 +63,7 @@ function montar() {
     añosDisponibles: [],
     isAnyFilterActive: false,
     handleClearFilters: vi.fn(),
-    plantillas: [],
+    plantillas,
     isEvaluatedView: true,
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -127,5 +127,30 @@ describe('ReportesGrid: abrir la ficha como docente evaluado', () => {
 
     expect(await screen.findByText('No se encontró la ficha')).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('con lista de plantillas (staff) no navega con el respaldo por tipo mientras la real carga', async () => {
+    findById.mockResolvedValue({ id: 'ficha-1', plantillaId: 'pl-eib' });
+    plantillaEstado = { isLoading: true, isError: false };
+    const regular = { id: 'pl-regular', tipoMonitoreo: 'DOCENTE' };
+    const { rerenderGrid } = montar([regular]);
+
+    await userEvent.click(screen.getByText('Ver Ficha'));
+    await waitFor(() => expect(findById).toHaveBeenCalled());
+    rerenderGrid();
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByText(/Cargando la ficha/)).toBeInTheDocument();
+
+    plantillaEstado = {
+      data: { id: 'pl-eib', tipoMonitoreo: 'DOCENTE_EIB' },
+      isLoading: false,
+      isError: false,
+    };
+    rerenderGrid();
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(String(navigate.mock.calls[0]?.[0])).toContain('plantillaId=pl-eib');
   });
 });

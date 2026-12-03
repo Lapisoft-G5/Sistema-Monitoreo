@@ -83,6 +83,17 @@ const getNotificationBadge = (
         actionUrl: '/monitoreo/calendario',
         actionLabel: 'Ver Calendario',
       };
+    // Al EVALUADO cuando el monitor finaliza su ficha: debe firmarla. Las
+    // notificaciones no guardan el id de la ficha, y abrirla exige además la
+    // plantilla; por eso el enlace va a «Mis Reportes» (/reportes, que todo rol
+    // tiene), donde está su ficha.
+    case 'FICHA_PENDIENTE_DE_FIRMA':
+      return {
+        icon: FileText,
+        bg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+        actionUrl: '/reportes',
+        actionLabel: 'Firmar mi ficha',
+      };
     case 'SOLICITUD_VISITA':
     case 'SOLICITUD_RESUELTA':
       return {

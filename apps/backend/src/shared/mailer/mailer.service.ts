@@ -112,7 +112,7 @@ export class MailerService {
   ): Promise<void> {
     if (this.transporter) {
       try {
-        await this.transporter.sendMail({
+        const info = await this.transporter.sendMail({
           from: this.emailFrom,
           to,
           subject,
@@ -124,7 +124,9 @@ export class MailerService {
             'Auto-Submitted': 'auto-generated',
           },
         });
-        this.logger.log(`Correo enviado exitosamente a: ${to}`);
+        this.logger.log(
+          `Correo enviado exitosamente a: ${to} (aceptados: ${JSON.stringify(info.accepted)}, rechazados: ${JSON.stringify(info.rejected)}, respuesta SMTP: ${info.response}, id: ${info.messageId})`,
+        );
       } catch (error) {
         this.logger.error(`Fallo al enviar correo a ${to}:`, error);
         throw error;

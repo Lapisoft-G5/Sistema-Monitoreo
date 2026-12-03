@@ -7,17 +7,10 @@ import { randomUUID } from 'node:crypto';
  */
 
 const DNI_REGEX = /^\d{8}$/;
-const EMAIL_UGEL_REGEX = /^[a-z]+\.[a-z]+@ugel\.gob\.pe$/i;
 
 export function validarDNI(dni, contexto) {
   if (!DNI_REGEX.test(dni)) {
     console.warn(`[calidad] DNI invalido "${dni}" en ${contexto} (debe ser 8 digitos)`);
-  }
-}
-
-export function validarEmail(email, contexto) {
-  if (!EMAIL_UGEL_REGEX.test(email)) {
-    console.warn(`[calidad] Email no institucional "${email}" en ${contexto} (esperado: nombre.apellido@ugel.gob.pe)`);
   }
 }
 

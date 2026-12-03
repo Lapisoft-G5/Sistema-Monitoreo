@@ -7,17 +7,10 @@ import { randomUUID } from 'node:crypto';
  */
 
 const DNI_REGEX = /^\d{8}$/;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validarDNI(dni, contexto) {
   if (!DNI_REGEX.test(dni)) {
     console.warn(`[calidad] DNI invalido "${dni}" en ${contexto} (debe ser 8 digitos)`);
-  }
-}
-
-export function validarEmail(email, contexto) {
-  if (email && !EMAIL_REGEX.test(email)) {
-    console.warn(`[calidad] Email con formato invalido "${email}" en ${contexto}`);
   }
 }
 

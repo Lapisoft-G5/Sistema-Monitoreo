@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { NotificationsService } from './notifications.service.js';
+import { horaCorta } from './hora-corta.js';
 
 /**
  * Aviso de las visitas programadas para hoy.
@@ -15,9 +16,24 @@ import { NotificationsService } from './notifications.service.js';
  * hora, que es lo que la hace accionable.
  */
 
-/** Formato local de la hora programada, sin arrastrar la zona del servidor. */
-const horaDe = (fecha: Date): string =>
-  `${String(fecha.getHours()).padStart(2, '0')}:${String(fecha.getMinutes()).padStart(2, '0')}`;
+const ZONA_HORARIA = 'America/Lima';
+
+/**
+ * El día de hoy según Lima, como medianoche UTC.
+ *
+ * `fechaProgramada` es una columna DATE: Prisma la lee y la escribe como
+ * medianoche UTC. Calcular «hoy» con la hora local del servidor (que en
+ * producción suele ser UTC) corría el día después de las 19:00 de Lima.
+ */
+function hoyEnLima(): Date {
+  const ymd = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA_HORARIA,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  return new Date(`${ymd}T00:00:00.000Z`);
+}
 
 @Injectable()
 export class VisitaDeHoyCronService {
@@ -28,7 +44,7 @@ export class VisitaDeHoyCronService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_6AM)
+  @Cron('0 6 * * *', { timeZone: ZONA_HORARIA })
   async handleVisitasDeHoy(): Promise<void> {
     const n = await this.avisarVisitasDeHoy();
     this.logger.log(`Aviso de agenda: ${n} visita(s) del día notificadas.`);
@@ -41,11 +57,9 @@ export class VisitaDeHoyCronService {
    * recordatorio, y una reprogramada ya avisó por su propio camino.
    */
   async avisarVisitasDeHoy(): Promise<number> {
-    const inicio = new Date();
-    inicio.setHours(0, 0, 0, 0);
-
+    const inicio = hoyEnLima();
     const fin = new Date(inicio);
-    fin.setDate(fin.getDate() + 1);
+    fin.setUTCDate(fin.getUTCDate() + 1);
 
     const visitas = await this.prisma.cronograma.findMany({
       where: {
@@ -53,7 +67,7 @@ export class VisitaDeHoyCronService {
         estado: { in: ['PROGRAMADO', 'REPROGRAMADO'] },
       },
       select: {
-        fechaProgramada: true,
+        horaInicio: true,
         institucion: { select: { nombre: true } },
         monitor: {
           select: {
@@ -74,14 +88,15 @@ export class VisitaDeHoyCronService {
       if (!usuarioId) continue;
 
       const institucion = visita.institucion?.nombre ?? 'la institución asignada';
-      const hora = horaDe(visita.fechaProgramada);
+      // La fecha es un DATE sin hora: la hora real es la de inicio del cronograma.
+      const hora = horaCorta(visita.horaInicio);
 
       await this.notifications.crearNotificaciones(
         [{ usuarioId, correo: visita.monitor?.persona?.correo }],
         {
           tipo: 'VISITA_DE_HOY',
           titulo: 'Monitoreo programado para hoy',
-          mensaje: `Hoy le corresponde monitorear en ${institucion} a las ${hora}.`,
+          mensaje: `Hoy le corresponde monitorear en ${institucion}${hora ? ` a las ${hora}` : ''}.`,
         },
       );
 

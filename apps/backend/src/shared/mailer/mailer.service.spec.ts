@@ -31,12 +31,14 @@ describe('MailerService — registro del envío', () => {
   it('registra la respuesta del servidor SMTP, no solo que no hubo excepción', async () => {
     const config = { get: () => undefined, getOrThrow: () => 'x' } as unknown as ConfigService;
     const service = new MailerService(config);
-    const sendMail = jest.fn(async () => ({
-      accepted: ['a@test.pe'],
-      rejected: [],
-      response: '250 2.0.0 OK 123 - gsmtp',
-      messageId: '<id@test>',
-    }));
+    const sendMail = jest.fn(() =>
+      Promise.resolve({
+        accepted: ['a@test.pe'],
+        rejected: [],
+        response: '250 2.0.0 OK 123 - gsmtp',
+        messageId: '<id@test>',
+      }),
+    );
     (service as unknown as { transporter: unknown }).transporter = { sendMail };
     const log = jest.spyOn(service['logger'], 'log').mockImplementation(() => undefined);
 

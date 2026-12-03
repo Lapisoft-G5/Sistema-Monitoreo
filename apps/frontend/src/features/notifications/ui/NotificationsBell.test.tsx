@@ -210,6 +210,23 @@ describe('NotificationsBell', () => {
       expect(h.navigate).not.toHaveBeenCalledWith('/plantillas/mis-solicitudes');
     });
 
+    it('FICHA_PENDIENTE_DE_FIRMA lleva a Mis Reportes para firmar la ficha', async () => {
+      const user = userEvent.setup();
+      h.role = 'docente';
+      setData([
+        notif({
+          id: 'fp1',
+          tipo: 'FICHA_PENDIENTE_DE_FIRMA',
+          titulo: 'Tienes una ficha de monitoreo por firmar',
+        }),
+      ]);
+      render(<NotificationsBell />);
+      await abrirPanel(user);
+
+      await user.click(await screen.findByRole('button', { name: /Firmar mi ficha/ }));
+      expect(h.navigate).toHaveBeenCalledWith('/reportes');
+    });
+
     it('navega a /monitoreo/solicitudes-visita para notificaciones de SOLICITUD_RESUELTA', async () => {
       const user = userEvent.setup();
       setData([

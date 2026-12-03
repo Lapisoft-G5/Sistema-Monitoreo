@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { useUser } from '@entities/model-user';
 import { Sidebar } from '@widgets/layouts/sidebar';
 import { Topbar } from '@widgets/layouts/topbar';
+import { BannerCompletarCorreo } from '@features/perfil/ui/BannerCompletarCorreo';
 import { ChangePasswordPage } from '@/pages/login/changePassword';
 
 export const AppShell = () => {
@@ -61,6 +62,9 @@ export const AppShell = () => {
         {/* 🟪🟦 WIDGET SUPERIOR (Topbar)
             Le pasamos únicamente la acción para abrir el menú lateral en móviles */}
         <Topbar onOpenMobileSidebar={() => setMobileMenuOpen(true)} />
+
+        {/* Aviso persistente si la persona aún no registró su correo */}
+        <BannerCompletarCorreo />
 
         {/* 🟨 ZONA DE CONTENIDO DINÁMICO (Lienzo Principal)
             Maneja el scroll independiente de las páginas internas */}

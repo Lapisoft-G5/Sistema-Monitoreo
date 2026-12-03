@@ -1,4 +1,5 @@
 import { prisma, disconnect } from './_lib/prisma.js';
+import { exigirConfirmacionEnProduccion } from './_lib/guarda-produccion.js';
 import { seedUgeles } from './ugeles.js';
 import { seedCatalogos } from './catalogos.js';
 import { seedAuth } from './auth.js';
@@ -41,6 +42,8 @@ const isProduction =
   process.argv.includes('--prod');
 
 async function main() {
+  exigirConfirmacionEnProduccion({ isProduction, env: process.env });
+
   console.log(`=== Sistema de Monitoreo - Seeder [${isProduction ? 'PRODUCCIÓN' : 'DESARROLLO'}] ===\n`);
 
   await migrateLegacyRoles();

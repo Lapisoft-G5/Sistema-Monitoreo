@@ -33,9 +33,14 @@ export const ReportesPage = () => {
   const isMyReportsPath = location.pathname === '/reportes';
   const { user } = useUser();
   const { isMonitorCampo } = useScope();
-  // Vista «mis reportes»: los monitoreos hechos A esta persona. Aplica al docente,
-  // que es evaluado y no conduce monitoreos de institución.
-  const isEvaluatedView = isMyReportsPath && user?.role === RoleCode.DOCENTE;
+  // Vista «mis reportes»: los monitoreos hechos A esta persona. Aplica al docente
+  // y también al directivo evaluado (p. ej. el director de I.E. con fichas
+  // DIRECTIVO a su nombre): quien tiene registro de Docente (`docenteId`) puede
+  // ser evaluado. Los roles sin ese registro (director UGEL, jefe de gestión) siguen
+  // viendo el listado general en esta ruta; el monitoreo realizado vive en
+  // «monitoreo/reportes», donde esta vista no aplica.
+  const isEvaluatedView =
+    isMyReportsPath && (user?.role === RoleCode.DOCENTE || !!user?.docenteId);
 
   // Quienes figuran como AUTOR de una ficha, y por tanto ven «completadas por
   // usted» en lugar de «completadas por los especialistas».
@@ -120,6 +125,7 @@ export const ReportesPage = () => {
         institucionId: f.institucionId,
         evaluadoId: f.evaluadoId,
         correoEnviado: f.correoEnviado,
+        firmas: f.firmas,
         horaInicio: f.horaInicio,
         horaFin: f.horaFin,
       }));

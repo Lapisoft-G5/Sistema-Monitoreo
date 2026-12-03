@@ -10,6 +10,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { MailerService } from '../../../shared/mailer/mailer.service.js';
 import { CrearAlertaDistritoDto, CrearAlertaInstitucionDto } from '../dto/crear-alerta.dto.js';
 import { RoleCode } from '../../../common/enums/role.enum.js';
+import { horaCorta } from './hora-corta.js';
 import { separarAutonotificacion } from './autonotificacion.helper.js';
 import { CargoNombre } from '../../../common/enums/cargo.enum.js';
 import { DESTINATARIO_ALERTA } from '../constants/destinatario-alerta.js';
@@ -211,6 +212,75 @@ export class NotificationsService {
     }
   }
 
+  /**
+   * Avisa a la persona evaluada (Docente, o Director de I.E. en ficha DIRECTIVO)
+   * que el monitor finalizó la ficha y debe firmarla. Solo notifica al evaluado.
+   *
+   * Nunca lanza: corre fuera de la petición del monitor. No avisa si la ficha no
+   * está FINALIZADA, si el evaluado ya firmó, si no tiene cuenta, ni si ya se le
+   * avisó tras esta finalización (la reapertura y refinalización sí vuelve a avisar).
+   */
+  async notificarFichaPendienteDeFirma(fichaId: string): Promise<void> {
+    try {
+      const ficha = await this.prisma.fichaMonitoreo.findUnique({
+        where: { id: fichaId },
+        select: {
+          id: true,
+          estado: true,
+          finalizadaAt: true,
+          firmas: { where: { rolFirmante: 'EVALUADO' }, select: { rolFirmante: true } },
+          cronograma: {
+            select: {
+              institucionId: true,
+              fechaProgramada: true,
+              institucion: { select: { nombre: true } },
+              monitor: { select: { persona: { select: { nombres: true, apellidos: true } } } },
+              evaluado: {
+                select: {
+                  persona: { select: { correo: true, usuario: { select: { id: true } } } },
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!ficha || ficha.estado !== 'FINALIZADO') return;
+      if (ficha.firmas.length > 0) return;
+
+      const c = ficha.cronograma;
+      const usuarioId = c.evaluado?.persona?.usuario?.id;
+      if (!usuarioId) {
+        this.logger.log(`Ficha ${fichaId}: el evaluado no tiene cuenta de usuario; sin aviso.`);
+        return;
+      }
+
+      const tipo = 'FICHA_PENDIENTE_DE_FIRMA';
+      const yaAvisado = await this.prisma.notificacion.count({
+        where: {
+          destinatarioId: usuarioId,
+          tipo,
+          ...(ficha.finalizadaAt ? { createdAt: { gte: ficha.finalizadaAt } } : {}),
+        },
+      });
+      if (yaAvisado > 0) return;
+
+      const ieNombre = c.institucion?.nombre ?? 'la Institución Educativa';
+      const fechaStr = new Date(c.fechaProgramada).toLocaleDateString('es-PE', { timeZone: 'UTC' });
+      const monitorNombre = c.monitor?.persona
+        ? `${c.monitor.persona.nombres} ${c.monitor.persona.apellidos}`.trim()
+        : 'El monitor';
+
+      await this.crearNotificaciones([{ usuarioId, correo: c.evaluado.persona.correo }], {
+        tipo,
+        titulo: 'Tienes una ficha de monitoreo por firmar',
+        mensaje: `El monitor ${monitorNombre} realizó el monitoreo en ${ieNombre} el ${fechaStr}. Ingresa al sistema y firma tu ficha.`,
+        institucionId: c.institucionId,
+      });
+    } catch (err) {
+      this.logger.error(`Error al notificar ficha pendiente de firma (${fichaId}):`, err);
+    }
+  }
+
   async listar(usuarioId: string): Promise<INotificacionesResponse> {
     const [rows, noLeidas] = await Promise.all([
       this.prisma.notificacion.findMany({
@@ -289,7 +359,7 @@ export class NotificationsService {
         : 'Un usuario';
 
       const titulo = `Solicitud de Reprogramación - ${ieNombre}`;
-      const mensaje = `${solicitanteNombre} ha solicitado reprogramar la visita a la IE ${ieNombre} (${fechaOrigStr}). Nueva fecha propuesta: ${fechaPropStr} a las ${s.horaPropuesta}. Justificación: ${s.justificacion}`;
+      const mensaje = `${solicitanteNombre} ha solicitado reprogramar la visita a la IE ${ieNombre} (${fechaOrigStr}). Nueva fecha propuesta: ${fechaPropStr} a las ${horaCorta(s.horaPropuesta) ?? s.horaPropuesta}. Justificación: ${s.justificacion}`;
 
       const destinatarios: NotifRecipient[] = [];
 
@@ -368,7 +438,7 @@ export class NotificationsService {
         : `Reprogramación RECHAZADA - ${ieNombre}`;
 
       const mensaje = esAprobado
-        ? `La solicitud de reprogramación para la visita a la IE ${ieNombre} (${fechaOrigStr}) ha sido APROBADA. La nueva fecha programada es el ${fechaPropStr} a las ${s.horaPropuesta}.`
+        ? `La solicitud de reprogramación para la visita a la IE ${ieNombre} (${fechaOrigStr}) ha sido APROBADA. La nueva fecha programada es el ${fechaPropStr} a las ${horaCorta(s.horaPropuesta) ?? s.horaPropuesta}.`
         : `La solicitud de reprogramación para la visita a la IE ${ieNombre} (${fechaOrigStr}) ha sido RECHAZADA.${comentario ? ' Motivo: ' + comentario : ''}`;
 
       const destinatarios: NotifRecipient[] = [];
@@ -429,7 +499,7 @@ export class NotificationsService {
         : '';
 
       const titulo = `Visita Reprogramada - ${ieNombre}`;
-      const mensaje = `El cronograma de visita a la IE ${ieNombre} ha sido reprogramado / actualizado. Nueva fecha: ${fechaStr} a las ${c.horaInicio}. Estado: ${c.estado}.`;
+      const mensaje = `El cronograma de visita a la IE ${ieNombre} ha sido reprogramado / actualizado. Nueva fecha: ${fechaStr} a las ${horaCorta(c.horaInicio) ?? c.horaInicio}. Estado: ${c.estado}.`;
 
       const destinatarios: { usuarioId: string; correo?: string | null }[] = [];
 

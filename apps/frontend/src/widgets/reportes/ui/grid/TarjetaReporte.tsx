@@ -33,6 +33,31 @@ interface TarjetaReporteProps {
   isEnviandoCorreo?: boolean;
 }
 
+/**
+ * Qué estado muestra la tarjeta.
+ *
+ * `correoEnviado` sólo dice que el PDF salió por correo al evaluado: es un dato
+ * del monitor. El docente evaluado no envía nada, así que ve el estado de lo que
+ * sí le toca: si la ficha ya tiene las firmas de las dos partes de la visita (la
+ * del director llega después, como visto bueno, y no cuenta).
+ */
+const estadoDeLaTarjeta = (
+  v: BackendReportVisit,
+  isEvaluatedView: boolean,
+): { etiqueta: string; listo: boolean } | null => {
+  if (isEvaluatedView) {
+    // Sin `firmas` (p. ej. el respaldo armado desde cronogramas) no se sabe el
+    // estado: no se afirma «Pendiente de firma», no se muestra insignia.
+    if (v.firmas === undefined) return null;
+    const roles = new Set((v.firmas ?? []).map((f) => f.rolFirmante.trim().toUpperCase()));
+    const firmada = roles.has('EVALUADOR') && roles.has('EVALUADO');
+    return { etiqueta: firmada ? 'Firmada' : 'Pendiente de firma', listo: firmada };
+  }
+  return v.correoEnviado
+    ? { etiqueta: 'Correo enviado', listo: true }
+    : { etiqueta: 'Correo pendiente', listo: false };
+};
+
 const obtenerHorario = (v: BackendReportVisit): string | null => {
   const inicio = v.horaInicio ? v.horaInicio.slice(0, 5) : null;
   const fin = v.horaFin
@@ -63,6 +88,7 @@ export const TarjetaReporte = ({
   const esDirectivo = visita.instrumento === 'DIRECTIVO';
   const esDocente = !esEib && !esDirectivo;
   const horario = obtenerHorario(visita);
+  const estado = estadoDeLaTarjeta(visita, isEvaluatedView);
 
   return (
     <Card
@@ -96,19 +122,20 @@ export const TarjetaReporte = ({
           >
             {esEib ? 'DOCENTE EIB' : esDocente ? 'DOCENTE' : 'DIRECTIVO'}
           </Badge>
-          <Badge
-            className={`font-bold text-[9px] uppercase tracking-wider ml-auto ${
-              visita.correoEnviado
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-700 border-amber-200'
-            }`}
-          >
-            {visita.correoEnviado ? (
-              <span className="flex items-center gap-1"><Check className="h-3 w-3" /> Enviado</span>
-            ) : (
-              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Pendiente de Enviar</span>
-            )}
-          </Badge>
+          {estado && (
+            <Badge
+              className={`font-bold text-[9px] uppercase tracking-wider ml-auto ${
+                estado.listo
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200'
+              }`}
+            >
+              <span className="flex items-center gap-1">
+                {estado.listo ? <Check className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                {estado.etiqueta}
+              </span>
+            </Badge>
+          )}
         </div>
 
         <div className="space-y-1">

@@ -391,6 +391,63 @@ export class MailerService {
     await this.sendMail(to, subject, text, html, attachments);
   }
 
+  /**
+   * Aviso al monitor de que la ficha quedó firmada por ambas partes, con el PDF
+   * adjunto. El texto de `sendResumenFichaEmail` habla al evaluado, por eso no sirve.
+   */
+  async sendFichaFirmadaMonitorEmail(
+    to: string,
+    monitorNombre: string,
+    evaluadoNombre: string,
+    pdfBuffer: Buffer,
+    pdfFileName: string,
+  ): Promise<void> {
+    const loginUrl = `${this.configService.getOrThrow<string>('FRONTEND_URL')}/login`;
+
+    const subject = 'Ficha de Monitoreo firmada - UGEL Lampa';
+    const text =
+      `SISTEMA DE MONITOREO - UGEL LAMPA\n` +
+      `Ficha de Monitoreo firmada\n` +
+      `============================================================\n\n` +
+      `Estimado(a) ${monitorNombre}:\n\n` +
+      `La ficha de monitoreo de ${evaluadoNombre} ya cuenta con la firma del evaluador y del evaluado.\n\n` +
+      `Adjuntamos el informe oficial firmado (${pdfFileName}).\n\n` +
+      `Para consultar sus monitoreos, puede acceder al sistema:\n${loginUrl}\n\n` +
+      `------------------------------------------------------------\n` +
+      `UGEL Lampa - Sistema de Monitoreo\n` +
+      `Este mensaje fue generado automáticamente. Por favor no responder a este remitente.`;
+
+    const contentHtml = `
+      <p style="margin: 0 0 16px 0; font-size: 15px; color: #1e293b;">Estimado(a) <strong>${monitorNombre}</strong>:</p>
+      <p style="margin: 0 0 20px 0; color: #334155; font-size: 14px; line-height: 1.6;">
+        La ficha de monitoreo de <strong>${evaluadoNombre}</strong> ya cuenta con la firma del evaluador y del evaluado.
+      </p>
+      <p style="margin: 0; font-size: 13px; color: #475569;">
+        <strong>Archivo adjunto:</strong> <span style="color: #0f172a; font-weight: 600;">${pdfFileName}</span>
+      </p>
+
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 28px 0 8px 0;">
+        <tr>
+          <td align="center">
+            <a href="${loginUrl}" style="background-color: #990537; color: #ffffff; padding: 14px 28px; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 6px; display: inline-block;">
+              Acceder al Sistema
+            </a>
+          </td>
+        </tr>
+      </table>
+    `;
+
+    const html = this.wrapHtmlTemplate(
+      subject,
+      'Ficha de Monitoreo firmada - UGEL Lampa',
+      contentHtml,
+    );
+
+    await this.sendMail(to, subject, text, html, [
+      { filename: pdfFileName, content: pdfBuffer, contentType: 'application/pdf' },
+    ]);
+  }
+
   async sendNotificacionEmail(
     to: string,
     titulo: string,

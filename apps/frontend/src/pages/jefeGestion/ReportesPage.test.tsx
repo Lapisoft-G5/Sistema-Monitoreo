@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
     role: 'director_institucion',
     institucion: 'ie-1',
     especialistaId: undefined as string | undefined,
+    docenteId: undefined as string | undefined,
   },
   fichas: [] as unknown[],
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,9 +92,9 @@ describe('ReportesPage — filtro por monitor', () => {
     ];
   });
 
-  const renderPage = () =>
+  const renderPage = (ruta = '/') =>
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[ruta]}>
         <ReportesPage />
       </MemoryRouter>,
     );
@@ -152,5 +153,19 @@ describe('ReportesPage — filtro por monitor', () => {
     act(() => h.gridProps[setter](valor));
 
     expect(h.gridProps.filterMonitor).toBe('Todos');
+  });
+
+  it('el director de I.E. con registro de docente ve «mis reportes» como evaluado en /reportes', () => {
+    h.user = { role: 'director_institucion', institucion: 'ie-1', especialistaId: undefined, docenteId: 'd-1' };
+    renderPage('/reportes');
+
+    expect(h.gridProps.isEvaluatedView).toBe(true);
+    expect(h.gridProps.filteredVisits.map((v: { id: string }) => v.id)).toEqual(['f-1']);
+  });
+
+  it('el director de I.E. sin registro de docente no entra en la vista del evaluado', () => {
+    renderPage('/reportes');
+
+    expect(h.gridProps.isEvaluatedView).toBe(false);
   });
 });

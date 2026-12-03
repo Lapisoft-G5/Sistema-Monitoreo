@@ -44,8 +44,11 @@ interface TarjetaReporteProps {
 const estadoDeLaTarjeta = (
   v: BackendReportVisit,
   isEvaluatedView: boolean,
-): { etiqueta: string; listo: boolean } => {
+): { etiqueta: string; listo: boolean } | null => {
   if (isEvaluatedView) {
+    // Sin `firmas` (p. ej. el respaldo armado desde cronogramas) no se sabe el
+    // estado: no se afirma «Pendiente de firma», no se muestra insignia.
+    if (v.firmas === undefined) return null;
     const roles = new Set((v.firmas ?? []).map((f) => f.rolFirmante.trim().toUpperCase()));
     const firmada = roles.has('EVALUADOR') && roles.has('EVALUADO');
     return { etiqueta: firmada ? 'Firmada' : 'Pendiente de firma', listo: firmada };
@@ -119,18 +122,20 @@ export const TarjetaReporte = ({
           >
             {esEib ? 'DOCENTE EIB' : esDocente ? 'DOCENTE' : 'DIRECTIVO'}
           </Badge>
-          <Badge
-            className={`font-bold text-[9px] uppercase tracking-wider ml-auto ${
-              estado.listo
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-700 border-amber-200'
-            }`}
-          >
-            <span className="flex items-center gap-1">
-              {estado.listo ? <Check className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-              {estado.etiqueta}
-            </span>
-          </Badge>
+          {estado && (
+            <Badge
+              className={`font-bold text-[9px] uppercase tracking-wider ml-auto ${
+                estado.listo
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200'
+              }`}
+            >
+              <span className="flex items-center gap-1">
+                {estado.listo ? <Check className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                {estado.etiqueta}
+              </span>
+            </Badge>
+          )}
         </div>
 
         <div className="space-y-1">

@@ -56,8 +56,16 @@ describe('TarjetaReporte: insignia de estado', () => {
     expect(screen.getByText('Pendiente de firma')).toBeInTheDocument();
   });
 
-  it('sin datos de firmas es «Pendiente de firma»', () => {
+  it('sin datos de firmas (respaldo local) no afirma «Pendiente de firma»', () => {
     montar(visita(), true);
+
+    expect(screen.queryByText('Pendiente de firma')).not.toBeInTheDocument();
+    expect(screen.queryByText('Firmada')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Correo/i)).not.toBeInTheDocument();
+  });
+
+  it('con firmas vacías (cargadas, sin ninguna) sí es «Pendiente de firma»', () => {
+    montar(visita({ firmas: [] }), true);
 
     expect(screen.getByText('Pendiente de firma')).toBeInTheDocument();
   });

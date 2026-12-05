@@ -54,6 +54,10 @@ export function puedeGestionar(
 ): boolean {
   if (!usuario) return false;
 
+  // El subdirector no gestiona plantillas (espejo de `guardModificacion` del
+  // backend): ve las del director para aplicarlas, pero los botones darían 403.
+  if (usuario.role === RoleCode.SUBDIRECTOR) return false;
+
   if (!alcance.isInstitution) return esDeUgel(plantilla);
 
   const esDelDirectorDeSuIE =
@@ -80,6 +84,9 @@ export function puedeClonarLaDelDirector(
   alcance: AlcanceDeGestion,
 ): boolean {
   if (!usuario) return false;
+
+  // El subdirector no tiene plantillas propias: monitorea con la del director.
+  if (usuario.role === RoleCode.SUBDIRECTOR) return false;
 
   return (
     alcance.isMonitorCampo &&
@@ -132,7 +139,6 @@ export function puedeCopiarParaSuInstitucion(
  */
 const ROLES_QUE_CREAN_EN_LA_IE: readonly RoleCode[] = [
   RoleCode.DIRECTOR_INSTITUCION,
-  RoleCode.SUBDIRECTOR,
   RoleCode.COORDINADOR_PEDAGOGICO,
   RoleCode.JEFE_TALLER,
 ];

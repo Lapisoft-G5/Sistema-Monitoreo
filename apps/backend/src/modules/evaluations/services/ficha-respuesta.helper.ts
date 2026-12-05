@@ -14,7 +14,11 @@ async function ensurePlantillaVigente(
   if (plantilla && plantilla.estado === 'Vigente') return;
 
   const vigente = plantilla
-    ? await repository.findPlantillaVigente(plantilla.tipoMonitoreo, plantilla.anioAcademico)
+    ? await repository.findPlantillaVigente(plantilla.tipoMonitoreo, plantilla.anioAcademico, {
+        institucionId: plantilla.institucionId ?? null,
+        autorId: plantilla.autorId,
+        rolAutorAlCrear: plantilla.rolAutorAlCrear,
+      })
     : null;
 
   throw new ConflictException({

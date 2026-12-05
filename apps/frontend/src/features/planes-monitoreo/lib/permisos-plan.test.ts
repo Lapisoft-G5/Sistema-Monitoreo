@@ -24,8 +24,13 @@ describe('puedeGestionarPlan — jefe de gestión', () => {
   });
 });
 
-describe('puedeGestionarPlan — director de institución', () => {
-  const director = { role: RoleCode.DIRECTOR_INSTITUCION };
+describe.each([
+  ['director de institución', RoleCode.DIRECTOR_INSTITUCION],
+  ['subdirector', RoleCode.SUBDIRECTOR],
+  ['coordinador pedagógico', RoleCode.COORDINADOR_PEDAGOGICO],
+  ['jefe de taller', RoleCode.JEFE_TALLER],
+])('puedeGestionarPlan — %s', (_nombre, role) => {
+  const director = { role };
 
   it('gestiona los planes de su tipo de entidad', () => {
     expect(puedeGestionarPlan(deIE, director)).toBe(true);

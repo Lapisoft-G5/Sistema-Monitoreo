@@ -1,4 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
+import { RoleCode } from '../../../common/enums/role.enum.js';
 import type { SessionUser } from '../../../shared/types/session-user.js';
 
 /**
@@ -33,6 +34,8 @@ export interface PlantillaDeLaFicha {
   institucionId: string | null;
   /** Quien la creó. Sólo importa en las de institución. */
   autorId: string;
+  /** Rol con el que se creó (`director_ie`, `coordinador_pedagogico`...). */
+  rolAutorAlCrear?: string | null;
 }
 
 /** Si esta sesión puede levantar una ficha con esta plantilla. */
@@ -43,7 +46,17 @@ export function puedeAplicarPlantilla(
   // Sin institución dueña es del catálogo obligatorio: la aplica cualquiera.
   if (plantilla.institucionId === null) return true;
 
-  return plantilla.autorId === session.id;
+  if (plantilla.autorId === session.id) return true;
+
+  // El subdirector no tiene plantillas propias: monitorea con la del Director de
+  // SU institución. Nunca con la del coordinador, la del jefe de taller ni la de
+  // otra I.E.
+  return (
+    session.role === RoleCode.SUBDIRECTOR &&
+    plantilla.rolAutorAlCrear === 'director_ie' &&
+    !!session.institucionId &&
+    plantilla.institucionId === session.institucionId
+  );
 }
 
 /** Lanza 403 si la plantilla elegida no es aplicable por esta sesión. */

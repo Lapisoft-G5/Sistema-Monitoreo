@@ -67,6 +67,15 @@ describe('puedeGestionar — desde una institución', () => {
     expect(puedeGestionar(propia, usuario({ institucion: 'ie-1' }), desdeIE)).toBe(true);
   });
 
+  it('el subdirector no gestiona nada, ni siquiera lo que clonó antes', () => {
+    const subdirector = usuario({ id: 'u1', role: RoleCode.SUBDIRECTOR, institucion: 'ie-1' });
+    const clonada = plantilla({ creadoPorRole: 'director_ie', creadoPorId: 'u1', ieId: 'ie-1' });
+    const delDirector = plantilla({ creadoPorRole: 'director_ie', creadoPorId: 'u9', ieId: 'ie-1' });
+
+    expect(puedeGestionar(clonada, subdirector, desdeIE)).toBe(false);
+    expect(puedeGestionar(delDirector, subdirector, directorEnIE)).toBe(false);
+  });
+
   it('no gestiona la que creó otra persona', () => {
     const ajena = plantilla({ creadoPorRole: 'director_ie', creadoPorId: 'u9', ieId: 'ie-1' });
 
@@ -97,6 +106,14 @@ describe('puedeClonarLaDelDirector', () => {
   const monitor = (over: Partial<UsuarioDeGestion> = {}) =>
     usuario({ id: 'u1', institucion: 'ie-1', ...over });
   const delDirector = plantilla({ creadoPorRole: 'director_ie', creadoPorId: 'dir', ieId: 'ie-1' });
+
+  it('el subdirector no clona la plantilla del director: monitorea con ella', () => {
+    // Su clon quedaba sellado `director_ie` y, al activarlo, archivaba la vigente
+    // del director. El servidor lo rechaza con 403.
+    const subdirector = monitor({ role: RoleCode.SUBDIRECTOR });
+
+    expect(puedeClonarLaDelDirector(delDirector, subdirector, desdeIE)).toBe(false);
+  });
 
   it('el monitor de campo puede clonar la plantilla del director de su I.E.', () => {
     expect(puedeClonarLaDelDirector(delDirector, monitor(), desdeIE)).toBe(true);
@@ -165,6 +182,12 @@ describe('puedeCopiarParaSuInstitucion', () => {
     expect(
       puedeCopiarParaSuInstitucion(oficialDocente, usuario({ role, institucion: 'ie-1' }), cupoDocente),
     ).toBe(true);
+  });
+
+  it('el subdirector no copia ni crea plantillas propias', () => {
+    const subdirector = usuario({ role: RoleCode.SUBDIRECTOR, institucion: 'ie-1' });
+
+    expect(puedeCopiarParaSuInstitucion(oficialDocente, subdirector, cupoDocente)).toBe(false);
   });
 
   it('no copia las que ya son de una institución', () => {

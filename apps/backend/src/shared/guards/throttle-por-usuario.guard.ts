@@ -1,5 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerGuard, type ThrottlerModuleOptions } from '@nestjs/throttler';
+
+/**
+ * Lo que ve la persona al pasarse del límite. Sin esto el 429 llegaba a la
+ * pantalla como «ThrottlerException: Too Many Requests».
+ */
+export const MENSAJE_DEMASIADOS_INTENTOS =
+  'Demasiados intentos. Espere un minuto y vuelva a intentarlo.';
+
+/** Límite general de la aplicación (las rutas de auth fijan el suyo con `@Throttle`). */
+export const OPCIONES_THROTTLER: ThrottlerModuleOptions = {
+  throttlers: [{ ttl: 60000, limit: 100 }],
+  errorMessage: MENSAJE_DEMASIADOS_INTENTOS,
+};
 
 /**
  * Limita por usuario y no por dirección IP.

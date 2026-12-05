@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, ArrowRight, Check, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, X } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { Badge } from '@/shared/ui/badge';
@@ -12,7 +12,6 @@ interface ModalMigracionPlantillaProps {
   plantillaNuevaId: string;
   plantillaNuevaNombre: string;
   onMigrar: () => Promise<void>;
-  onFinalizarConV1: () => Promise<void>;
 }
 
 export const ModalMigracionPlantilla = ({
@@ -20,9 +19,8 @@ export const ModalMigracionPlantilla = ({
   onClose,
   plantillaNuevaNombre,
   onMigrar,
-  onFinalizarConV1,
 }: ModalMigracionPlantillaProps) => {
-  const [loading, setLoading] = useState<'migrar' | 'v1' | null>(null);
+  const [loading, setLoading] = useState<'migrar' | null>(null);
 
   if (!isOpen) return null;
 
@@ -30,15 +28,6 @@ export const ModalMigracionPlantilla = ({
     setLoading('migrar');
     try {
       await onMigrar();
-    } finally {
-      setLoading(null);
-    }
-  };
-
-  const handleV1 = async () => {
-    setLoading('v1');
-    try {
-      await onFinalizarConV1();
     } finally {
       setLoading(null);
     }
@@ -55,12 +44,12 @@ export const ModalMigracionPlantilla = ({
                 ILA-0046: Plantilla actualizada
               </Badge>
               <h3 className="text-base font-extrabold text-slate-800">
-                La plantilla original paso a Historico
+                La plantilla original pasó a Histórico
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                La plantilla que estas usando fue archivada porque un editor la modifico
-                y se genero una nueva version. Tu borrador de ficha sigue vinculado a la
-                version anterior (v1) y debes decidir como proceder.
+                La plantilla que estás usando fue archivada porque se publicó una nueva
+                versión. Tu borrador sigue vinculado a la versión anterior, que ya no
+                admite cambios: migra tus respuestas para poder continuar.
               </p>
             </div>
           </div>
@@ -68,7 +57,7 @@ export const ModalMigracionPlantilla = ({
 
         <div className="p-5 space-y-3">
           <div className="text-xs font-extrabold text-slate-400 uppercase tracking-widest">
-            Opciones disponibles
+            Para continuar
           </div>
 
           <button
@@ -86,42 +75,16 @@ export const ModalMigracionPlantilla = ({
               </div>
               <div className="space-y-1 flex-1">
                 <div className="text-sm font-extrabold text-slate-800 group-hover:text-primary">
-                  Migrar respuestas a la nueva version
+                  Migrar respuestas a la nueva versión
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Tus niveles y checklist se conservan mapeando desempenos por nombre
-                  y aspectos por descripcion. Si una respuesta no tiene equivalente en la
+                  Tus niveles y checklist se conservan mapeando desempeños por nombre
+                  y aspectos por descripción. Si una respuesta no tiene equivalente en la
                   nueva plantilla, se pierde.
                 </p>
                 <div className="text-[10px] font-bold text-primary mt-1">
                   → {plantillaNuevaNombre}
                 </div>
-              </div>
-            </div>
-          </button>
-
-          <button
-            onClick={handleV1}
-            disabled={!!loading}
-            className="w-full text-left p-4 border-2 border-slate-200 bg-slate-50/50 rounded-xl hover:border-slate-400 hover:bg-slate-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
-          >
-            <div className="flex items-start gap-3">
-              <div className="h-9 w-9 rounded-full bg-slate-700 text-white flex items-center justify-center shrink-0">
-                {loading === 'v1' ? (
-                  <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <Check className="h-4 w-4" />
-                )}
-              </div>
-              <div className="space-y-1 flex-1">
-                <div className="text-sm font-extrabold text-slate-800">
-                  Finalizar con la version original (v1)
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Conservas la ficha exactamente como la llenaste con la plantilla v1.
-                  La version v1 queda congelada como Historico y la ficha queda
-                  asociada a ella para preservar la trazabilidad.
-                </p>
               </div>
             </div>
           </button>

@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router-dom';
 import { LazyLoader } from '@shared/ui/LazyLoader';
+import { Capability } from '@sistema-monitoreo/shared-contracts';
 import { ProtectedRoute } from '@shared/ui/ProtectedRoute';
 import {
   CalendarioPage,
@@ -87,20 +88,26 @@ export const adminRoutes: RouteObject[] = [
         ),
       },
       {
-        path: 'instituciones/docentes/nuevo',
-        element: (
-          <LazyLoader>
-            <DocenteCreatePage />
-          </LazyLoader>
-        ),
-      },
-      {
-        path: 'instituciones/docentes/:id/editar',
-        element: (
-          <LazyLoader>
-            <DocenteEditPage />
-          </LazyLoader>
-        ),
+        // Crear, editar y asignar: exigen `docentes:write` (el subdirector solo lee).
+        element: <ProtectedRoute capability={Capability.DOCENTES_WRITE} />,
+        children: [
+          {
+            path: 'instituciones/docentes/nuevo',
+            element: (
+              <LazyLoader>
+                <DocenteCreatePage />
+              </LazyLoader>
+            ),
+          },
+          {
+            path: 'instituciones/docentes/:id/editar',
+            element: (
+              <LazyLoader>
+                <DocenteEditPage />
+              </LazyLoader>
+            ),
+          },
+        ],
       },
       {
         path: 'instituciones/docentes/:id',
@@ -125,30 +132,36 @@ export const adminRoutes: RouteObject[] = [
         ),
       },
       {
-        // Asignar subdirector desde padrón existente
-        path: 'instituciones/subdirectores/nuevo',
-        element: (
-          <LazyLoader>
-            <SubdirectorAssignPage />
-          </LazyLoader>
-        ),
-      },
-      {
-        // Registrar subdirector nuevo directamente
-        path: 'instituciones/subdirectores/registrar',
-        element: (
-          <LazyLoader>
-            <SubdirectorCreatePage />
-          </LazyLoader>
-        ),
-      },
-      {
-        path: 'instituciones/subdirectores/:id/editar',
-        element: (
-          <LazyLoader>
-            <DocenteEditPage />
-          </LazyLoader>
-        ),
+        // Crear, editar y asignar: exigen `docentes:write` (el subdirector solo lee).
+        element: <ProtectedRoute capability={Capability.DOCENTES_WRITE} />,
+        children: [
+          {
+            // Asignar subdirector desde padrón existente
+            path: 'instituciones/subdirectores/nuevo',
+            element: (
+              <LazyLoader>
+                <SubdirectorAssignPage />
+              </LazyLoader>
+            ),
+          },
+          {
+            // Registrar subdirector nuevo directamente
+            path: 'instituciones/subdirectores/registrar',
+            element: (
+              <LazyLoader>
+                <SubdirectorCreatePage />
+              </LazyLoader>
+            ),
+          },
+          {
+            path: 'instituciones/subdirectores/:id/editar',
+            element: (
+              <LazyLoader>
+                <DocenteEditPage />
+              </LazyLoader>
+            ),
+          },
+        ],
       },
       {
         path: 'instituciones/subdirectores/:id',
@@ -173,29 +186,35 @@ export const adminRoutes: RouteObject[] = [
         ),
       },
       {
-        path: 'instituciones/coordinadores/nuevo',
-        element: (
-          <LazyLoader>
-            <CoordinadorCreatePage />
-          </LazyLoader>
-        ),
-      },
-      {
-        // Registrar coordinador nuevo directamente (sin pasar por padrón de docentes)
-        path: 'instituciones/coordinadores/registrar',
-        element: (
-          <LazyLoader>
-            <CoordinadorCreateDirectoPage />
-          </LazyLoader>
-        ),
-      },
-      {
-        path: 'instituciones/coordinadores/:id/editar',
-        element: (
-          <LazyLoader>
-            <JefeAreaEditPage />
-          </LazyLoader>
-        ),
+        // Crear, editar y asignar: exigen `docentes:write` (el subdirector solo lee).
+        element: <ProtectedRoute capability={Capability.DOCENTES_WRITE} />,
+        children: [
+          {
+            path: 'instituciones/coordinadores/nuevo',
+            element: (
+              <LazyLoader>
+                <CoordinadorCreatePage />
+              </LazyLoader>
+            ),
+          },
+          {
+            // Registrar coordinador nuevo directamente (sin pasar por padrón de docentes)
+            path: 'instituciones/coordinadores/registrar',
+            element: (
+              <LazyLoader>
+                <CoordinadorCreateDirectoPage />
+              </LazyLoader>
+            ),
+          },
+          {
+            path: 'instituciones/coordinadores/:id/editar',
+            element: (
+              <LazyLoader>
+                <JefeAreaEditPage />
+              </LazyLoader>
+            ),
+          },
+        ],
       },
       {
         path: 'instituciones/coordinadores/:id',
@@ -220,29 +239,35 @@ export const adminRoutes: RouteObject[] = [
         ),
       },
       {
-        path: 'instituciones/jefes-taller/nuevo',
-        element: (
-          <LazyLoader>
-            <JefeTallerAssignPage />
-          </LazyLoader>
-        ),
-      },
-      {
-        // Registrar jefe de taller nuevo directamente
-        path: 'instituciones/jefes-taller/registrar',
-        element: (
-          <LazyLoader>
-            <JefeTallerCreatePage />
-          </LazyLoader>
-        ),
-      },
-      {
-        path: 'instituciones/jefes-taller/:id/editar',
-        element: (
-          <LazyLoader>
-            <DocenteEditPage />
-          </LazyLoader>
-        ),
+        // Crear, editar y asignar: exigen `docentes:write` (el subdirector solo lee).
+        element: <ProtectedRoute capability={Capability.DOCENTES_WRITE} />,
+        children: [
+          {
+            path: 'instituciones/jefes-taller/nuevo',
+            element: (
+              <LazyLoader>
+                <JefeTallerAssignPage />
+              </LazyLoader>
+            ),
+          },
+          {
+            // Registrar jefe de taller nuevo directamente
+            path: 'instituciones/jefes-taller/registrar',
+            element: (
+              <LazyLoader>
+                <JefeTallerCreatePage />
+              </LazyLoader>
+            ),
+          },
+          {
+            path: 'instituciones/jefes-taller/:id/editar',
+            element: (
+              <LazyLoader>
+                <DocenteEditPage />
+              </LazyLoader>
+            ),
+          },
+        ],
       },
       {
         path: 'instituciones/jefes-taller/:id',

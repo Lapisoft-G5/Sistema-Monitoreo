@@ -33,7 +33,7 @@ const DESCRIPCIONES: Record<string, string> = {
   solicitante:
     'Revise el estado de sus solicitudes enviadas o registre una nueva reprogramación para sus visitas a futuro.',
   [RoleCode.DIRECTOR_INSTITUCION]:
-    'Audite y apruebe o rechace los cambios de fecha propuestos por los coordinadores pedagógicos y jefes de taller.',
+    'Audite y apruebe o rechace los cambios de fecha propuestos por el subdirector, los coordinadores pedagógicos y jefes de taller.',
   ugel: 'Audite y apruebe o rechace los cambios de fecha propuestos por los especialistas de monitoreo.',
 };
 

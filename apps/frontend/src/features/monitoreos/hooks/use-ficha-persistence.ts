@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Cronograma } from '@entities/model-cronogramas';
 import { FEATURES } from '@shared/config/features';
+import { ErrorDeApi } from '@shared/config/api';
 import { safeSetLocalStorage } from '@/shared/lib/utils';
 import { fichaAEstadoFormulario, type DatosFicha } from '../lib/ficha-estado';
 import {
@@ -40,16 +41,11 @@ export interface PlantillaVersionada {
   plantillaVigenteNombre: string;
 }
 
-interface ErrorApiFicha {
-  response?: {
-    status?: number;
-    data?: {
-      code?: string;
-      plantillaVigenteId?: string;
-      plantillaVigenteNombre?: string;
-      message?: string;
-    };
-  };
+/** Campos del cuerpo del 409 por plantilla versionada. */
+interface CuerpoPlantillaVersionada {
+  code?: string;
+  plantillaVigenteId?: string;
+  plantillaVigenteNombre?: string;
   message?: string;
 }
 
@@ -115,19 +111,22 @@ export function useFichaPersistence({
    */
   const manejarFallo = useCallback(
     (error: unknown, visitId: string, accion: string) => {
-      const apiErr = error as ErrorApiFicha;
+      // El cliente (`request`) lanza `ErrorDeApi`: estado HTTP y cuerpo JSON.
+      const cuerpo = (error instanceof ErrorDeApi ? error.cuerpo : null) as CuerpoPlantillaVersionada | null;
 
-      if (apiErr?.response?.status === 409 && apiErr.response?.data?.code === 'PLANTILLA_VERSIONADA') {
+      if (error instanceof ErrorDeApi && error.estado === 409 && cuerpo?.code === 'PLANTILLA_VERSIONADA') {
         onPlantillaVersionada({
           visitId,
-          plantillaVigenteId: apiErr.response.data.plantillaVigenteId ?? null,
-          plantillaVigenteNombre: apiErr.response.data.plantillaVigenteNombre ?? 'Plantilla vigente',
+          plantillaVigenteId: cuerpo.plantillaVigenteId ?? null,
+          plantillaVigenteNombre: cuerpo.plantillaVigenteNombre ?? 'Plantilla vigente',
         });
         return;
       }
 
       const mensaje =
-        apiErr?.response?.data?.message ?? apiErr?.message ?? `Error desconocido al ${accion}.`;
+        cuerpo?.message ??
+        (error instanceof Error ? error.message : undefined) ??
+        `Error desconocido al ${accion}.`;
 
       // Antes era un `alert()`: bloqueaba la pestaña sobre una ficha a medio
       // llenar y desaparecía al aceptarlo. El aviso dura lo suficiente para

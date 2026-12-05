@@ -24,8 +24,9 @@ import { esDeLaInstitucionDelUsuario } from '@shared/lib/pertenencia-institucion
  * - Quien levanta la ficha en el aula no decide sobre su propia solicitud.
  * - Jefe de gestión resuelve lo nacido en la UGEL.
  * - Jefe de área, lo mismo, restringido a su nivel educativo.
- * - Director de institución resuelve lo nacido en su colegio, sólo en
- *   Secundaria, que es donde existen los cargos que pueden solicitarlo.
+ * - Director de institución resuelve lo nacido en su colegio: lo del
+ *   coordinador pedagógico y el jefe de taller sólo en Secundaria, que es donde
+ *   existen esos cargos; lo del subdirector, en cualquier nivel.
  * - Cualquier otro rol no decide.
  */
 
@@ -50,7 +51,8 @@ export interface VisitaDecidible {
 /**
  * ¿La solicitud nació dentro de la institución educativa?
  *
- * Sólo el coordinador pedagógico y el jefe de taller solicitan desde la I.E.;
+ * Sólo el coordinador pedagógico, el jefe de taller y el subdirector solicitan
+ * desde la I.E.;
  * el resto de las solicitudes proviene de la UGEL. La distinción determina quién
  * resuelve.
  */
@@ -89,7 +91,10 @@ export function puedeDecidirReprogramacion(
   }
 
   if (usuario.role === RoleCode.DIRECTOR_INSTITUCION) {
-    if (visita.nivel !== NivelEducativoEBR.SECUNDARIA) return false;
+    // Coordinador y jefe de taller solo existen en Secundaria; el subdirector
+    // solicita en cualquier nivel (igual que `scheduling-solicitud.helper.ts`).
+    const esSubdirector = solicitanteRolAlCrear === RoleCode.SUBDIRECTOR;
+    if (!esSubdirector && visita.nivel !== NivelEducativoEBR.SECUNDARIA) return false;
     return esMismaInstitucion(usuario, visita) && esDeInstitucion;
   }
 

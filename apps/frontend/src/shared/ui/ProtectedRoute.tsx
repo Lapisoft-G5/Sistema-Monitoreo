@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useUser } from '@entities/model-user';
+import { hasAllCapabilities, type Capability } from '@sistema-monitoreo/shared-contracts';
 import {
   hasPermission,
   getDefaultLandingPage,
@@ -8,10 +9,18 @@ import {
 } from '@shared/constants/roles';
 
 interface ProtectedRouteProps {
-  permission: MenuItem;
+  /** Ítem de menú que da acceso a la ruta. */
+  permission?: MenuItem;
+  /**
+   * Capacidad que además exige la ruta, la misma que pide el backend. Sirve para
+   * las pantallas de escritura dentro de un ítem que otros roles ven de solo
+   * lectura. Como `useCan`, esto no es seguridad: evita entrar por URL a un
+   * formulario que terminaría en 403.
+   */
+  capability?: Capability;
 }
 
-export const ProtectedRoute = ({ permission }: ProtectedRouteProps) => {
+export const ProtectedRoute = ({ permission, capability }: ProtectedRouteProps) => {
   const { user, isAuthenticated } = useUser();
 
   // Sin sesión o con un rol inválido → al login (evita crashes y bucles de redirección)
@@ -19,7 +28,11 @@ export const ProtectedRoute = ({ permission }: ProtectedRouteProps) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (!hasPermission(user.role, permission)) {
+  const sinPermiso = permission !== undefined && !hasPermission(user.role, permission);
+  const sinCapacidad =
+    capability !== undefined && !hasAllCapabilities(user.permissions, [capability]);
+
+  if (sinPermiso || sinCapacidad) {
     const landing = getDefaultLandingPage(user.role);
     return <Navigate to={landing} replace />;
   }

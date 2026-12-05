@@ -13,6 +13,7 @@ import type { Docente } from '@entities/model-docentes';
 import type { Institucion } from '@entities/model-instituciones';
 import { useUser } from '@entities/model-user';
 import { RoleCode } from '@sistema-monitoreo/shared-contracts';
+import { useCan, Capability } from '@shared/auth';
 
 interface DocenteListPageBaseProps {
   title: string;
@@ -48,6 +49,9 @@ export const DocenteListPageBase = ({
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useUser();
+  // Registrar y asignar exigen `docentes:write`; el subdirector solo lee.
+  const { can } = useCan();
+  const puedeEscribir = can(Capability.DOCENTES_WRITE);
   const [docentes, setDocentes] = useState<Docente[]>([]);
   const [instituciones, setInstituciones] = useState<Institucion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -120,25 +124,27 @@ export const DocenteListPageBase = ({
         title={title}
         description={description}
         action={
-          <div className="flex items-center gap-2">
-            {secondaryActionText && secondaryCreatePath && (
+          puedeEscribir ? (
+            <div className="flex items-center gap-2">
+              {secondaryActionText && secondaryCreatePath && (
+                <Button
+                  variant="outline"
+                  onClick={() => navigate(secondaryCreatePath, { state: { from: location.pathname } })}
+                  className="flex items-center gap-2 font-bold cursor-pointer"
+                >
+                  <UserPlus className="w-[18px] h-[18px]" strokeWidth={2} />
+                  {secondaryActionText}
+                </Button>
+              )}
               <Button
-                variant="outline"
-                onClick={() => navigate(secondaryCreatePath, { state: { from: location.pathname } })}
-                className="flex items-center gap-2 font-bold cursor-pointer"
+                onClick={() => navigate(createPath, { state: { from: location.pathname } })}
+                className="flex items-center gap-2 font-bold cursor-pointer bg-primary hover:bg-primary-hover text-white"
               >
-                <UserPlus className="w-[18px] h-[18px]" strokeWidth={2} />
-                {secondaryActionText}
+                <PlusCircle className="w-[18px] h-[18px]" strokeWidth={2} />
+                {actionText}
               </Button>
-            )}
-            <Button
-              onClick={() => navigate(createPath, { state: { from: location.pathname } })}
-              className="flex items-center gap-2 font-bold cursor-pointer bg-primary hover:bg-primary-hover text-white"
-            >
-              <PlusCircle className="w-[18px] h-[18px]" strokeWidth={2} />
-              {actionText}
-            </Button>
-          </div>
+            </div>
+          ) : undefined
         }
       />
 

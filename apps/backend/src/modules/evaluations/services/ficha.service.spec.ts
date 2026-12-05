@@ -135,6 +135,36 @@ describe('FichaService - ILA-0046 409 PLANTILLA_VERSIONADA', () => {
       expect(repo.saveRespuestaDesempeno).not.toHaveBeenCalled();
     });
 
+    it('busca la sucesora entre las del mismo dueño, no en el catálogo de la UGEL', async () => {
+      repo.findById = jest.fn<any>().mockResolvedValue(baseFicha);
+      (repo.findPlantillaBasicById as jest.Mock<any>).mockResolvedValue({
+        id: 'plantilla-ie-v1',
+        tipoMonitoreo: 'DOCENTE',
+        anioAcademico: 2026,
+        estado: 'Historico',
+        descripcion: null,
+        institucionId: 'ie-1',
+        autorId: 'user-coord',
+      });
+      (repo.findPlantillaVigente as jest.Mock<any>).mockResolvedValue({
+        id: 'plantilla-ie-v2',
+        descripcion: 'v2 de la I.E.',
+      });
+
+      await expect(
+        service.guardarRespuesta(
+          'ficha-1',
+          { desempenoId: 'd1', nivel: 3 },
+          { id: 'user-1', role: RoleCode.ESPECIALISTA, especialistaId: 'esp-1' },
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(repo.findPlantillaVigente).toHaveBeenCalledWith('DOCENTE', 2026, {
+        institucionId: 'ie-1',
+        autorId: 'user-coord',
+      });
+    });
+
     it('lanza 409 sin plantillaVigenteId si no hay vigente', async () => {
       repo.findById = jest.fn<any>().mockResolvedValue(baseFicha);
       (repo.findPlantillaBasicById as jest.Mock<any>).mockResolvedValue({

@@ -81,6 +81,9 @@ export function puedeClonarLaDelDirector(
 ): boolean {
   if (!usuario) return false;
 
+  // El subdirector no tiene plantillas propias: monitorea con la del director.
+  if (usuario.role === RoleCode.SUBDIRECTOR) return false;
+
   return (
     alcance.isMonitorCampo &&
     alcance.isInstitution &&
@@ -132,7 +135,6 @@ export function puedeCopiarParaSuInstitucion(
  */
 const ROLES_QUE_CREAN_EN_LA_IE: readonly RoleCode[] = [
   RoleCode.DIRECTOR_INSTITUCION,
-  RoleCode.SUBDIRECTOR,
   RoleCode.COORDINADOR_PEDAGOGICO,
   RoleCode.JEFE_TALLER,
 ];

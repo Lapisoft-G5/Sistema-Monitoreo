@@ -1,4 +1,36 @@
-import { ThrottlePorUsuarioGuard } from './throttle-por-usuario.guard.js';
+import { HttpException } from '@nestjs/common';
+import type { Reflector } from '@nestjs/core';
+import type { ThrottlerStorage } from '@nestjs/throttler';
+import { OPCIONES_THROTTLER, ThrottlePorUsuarioGuard } from './throttle-por-usuario.guard.js';
+
+describe('ThrottlePorUsuarioGuard — mensaje al superar el límite', () => {
+  /**
+   * El 429 llegaba a la pantalla como «ThrottlerException: Too Many Requests»,
+   * en inglés y sin decir qué hacer.
+   */
+  it('responde 429 con un mensaje en español que dice qué hacer', async () => {
+    const guard = new ThrottlePorUsuarioGuard(
+      OPCIONES_THROTTLER,
+      {} as ThrottlerStorage,
+      {} as Reflector,
+    );
+    await guard.onModuleInit();
+
+    const lanzar = (
+      guard as unknown as {
+        throwThrottlingException: (ctx: unknown, detalle: unknown) => Promise<void>;
+      }
+    ).throwThrottlingException.bind(guard);
+
+    const error = await lanzar({}, {}).catch((e: unknown) => e as HttpException);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(429);
+    expect((error as HttpException).message).toBe(
+      'Demasiados intentos. Espere un minuto y vuelva a intentarlo.',
+    );
+  });
+});
 
 /**
  * Pruebas de con qué clave se cuenta el límite de peticiones.

@@ -195,6 +195,7 @@ export async function crearVisita(
     dto.tipoMonitoreo,
     anio,
     dto.monitorId,
+    dto.institucionId,
   );
   if (!plantillaId) {
     throw new BadRequestException(

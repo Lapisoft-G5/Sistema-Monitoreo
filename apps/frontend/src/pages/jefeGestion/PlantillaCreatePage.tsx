@@ -21,6 +21,7 @@ import { useScope } from '@shared/auth';
 import { puedeGestionar } from '@features/plantillas/lib/permisos-plantilla';
 import { mapIPlantillaToPlantilla } from '@entities/model-plantillas/mapper';
 import { RoleCode } from '@sistema-monitoreo/shared-contracts';
+import { hasPermission } from '@shared/constants/roles';
 
 /** Roles cuya plantilla pertenece a una institución educativa. */
 const ROLES_DE_INSTITUCION: readonly RoleCode[] = [
@@ -264,12 +265,16 @@ export const PlantillaCreatePage = () => {
             >
               Volver al Catálogo de Fichas
             </Button>
-            <Link
-              to="/plantillas/mis-solicitudes"
-              className="text-xs font-bold text-primary hover:underline px-3 py-2"
-            >
-              Gestionar Solicitudes de Fichas Personalizadas →
-            </Link>
+            {/* La ruta exige un permiso que no todos los roles de I.E. tienen (el
+                subdirector no): sin él, el enlace llevaba a una pantalla vacía. */}
+            {user && hasPermission(user.role, 'plantillas_mis_solicitudes') && (
+              <Link
+                to="/plantillas/mis-solicitudes"
+                className="text-xs font-bold text-primary hover:underline px-3 py-2"
+              >
+                Gestionar Solicitudes de Fichas Personalizadas →
+              </Link>
+            )}
           </div>
         </Card>
       ) : (

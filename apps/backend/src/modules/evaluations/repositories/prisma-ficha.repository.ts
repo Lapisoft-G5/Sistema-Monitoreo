@@ -295,14 +295,22 @@ export class PrismaFichaRepository implements FichaRepository {
    * respaldo podía ser la ficha propia de una institución cualquiera, aplicada
    * a un docente de otra.
    */
-  async findPlantillaVigente(tipo: string, anio: number): Promise<PlantillaBasic | null> {
+  async findPlantillaVigente(
+    tipo: string,
+    anio: number,
+    duenio?: { institucionId: string | null; autorId: string },
+  ): Promise<PlantillaBasic | null> {
+    // Una plantilla propia versionada se releva por la de su mismo dueño: caer
+    // al catálogo de la UGEL migraría las respuestas a un instrumento ajeno.
+    const deInstitucion = duenio?.institucionId != null;
     const p = await this.prisma.plantillaMonitoreo.findFirst({
       where: {
         tipoMonitoreo: tipo,
         anioAcademico: anio,
         estado: 'Vigente',
         deleted: false,
-        institucionId: null,
+        institucionId: deInstitucion ? duenio.institucionId : null,
+        ...(deInstitucion ? { autorId: duenio.autorId } : {}),
       },
       select: {
         id: true,

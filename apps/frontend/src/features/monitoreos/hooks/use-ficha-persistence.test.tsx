@@ -3,6 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFichaPersistence } from './use-ficha-persistence';
+import { huellaDeFicha } from '../lib/huella-ficha';
+import { guardarBorradorFicha } from '../lib/ficha-envio';
+
+vi.mock('../lib/ficha-envio', () => ({
+  guardarBorradorFicha: vi.fn(),
+  finalizarFichaCompleta: vi.fn(),
+}));
+vi.mock('@features/offline/outbox', () => ({ encolar: vi.fn() }));
 
 /**
  * Pruebas de la recuperación de una ficha ya cerrada.
@@ -116,5 +124,38 @@ describe('prepararFichaLlena — con ficha en el backend', () => {
     await expect(preparar('v-1')).resolves.toBe('cargada');
     expect(findByVisita).not.toHaveBeenCalled();
     expect(localStorage.getItem(CLAVE('v-1'))).toContain('Lo que venía escribiendo');
+  });
+});
+
+describe('guardarBorrador: base del autoguardado', () => {
+  const datos = {
+    checkedAspects: {},
+    selectedLevels: {},
+    generalComments: 'Guardado en el servidor',
+  };
+
+  const hook = () =>
+    renderHook(
+      () =>
+        useFichaPersistence({
+          plantillaId: 'pl-1',
+          onPersistido: () => {},
+          onPlantillaVersionada: () => {},
+        }),
+      { wrapper: envoltorio },
+    ).result.current;
+
+  it('tras un guardado online la base pasa a ser la huella de lo guardado y se limpia la marca', async () => {
+    vi.mocked(guardarBorradorFicha).mockResolvedValue(undefined as never);
+    localStorage.setItem(
+      'sistema-monitoreo:ficha-state:v-1:pl-1',
+      JSON.stringify({ generalComments: 'viejo', autoguardadoEn: 1, base: 'vieja' }),
+    );
+
+    await hook().guardarBorrador('v-1', datos);
+
+    const local = JSON.parse(localStorage.getItem('sistema-monitoreo:ficha-state:v-1:pl-1')!);
+    expect(local.base).toBe(huellaDeFicha(datos));
+    expect(local.autoguardadoEn).toBeUndefined();
   });
 });

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Cronograma } from '@entities/model-cronogramas';
 import { FEATURES } from '@shared/config/features';
 import { safeSetLocalStorage } from '@/shared/lib/utils';
+import { huellaDeFicha } from '../lib/huella-ficha';
 import { fichaAEstadoFormulario, type DatosFicha } from '../lib/ficha-estado';
 import {
   finalizarFichaCompleta,
@@ -148,7 +149,13 @@ export function useFichaPersistence({
         if (!FEATURES.apiOnly) {
           safeSetLocalStorage(
             claveEstadoLocal(visitId, plantillaId),
-            JSON.stringify({ ...datos, estado: 'BORRADOR' }),
+            // La base pasa a ser lo que quedó en el servidor; sin marca de autoguardado.
+            JSON.stringify({
+              ...datos,
+              estado: 'BORRADOR',
+              base: huellaDeFicha(datos),
+              baseEn: Date.now(),
+            }),
           );
         }
         await qc.invalidateQueries({ queryKey: ['fichas'] });

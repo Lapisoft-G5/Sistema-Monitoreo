@@ -48,7 +48,7 @@ export function setupPwaAutoUpdate(): void {
         onClick: () => {
           vaciarFichasAbiertas();
           recargaPendiente = false;
-          reloadForNewVersion();
+          reloadForNewVersion({ ignorarEnfriamiento: true });
         },
       },
     });

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { RoleCode, Capability } from '@sistema-monitoreo/shared-contracts';
 import { useCan } from '@shared/auth';
 import { CarpetaDelDocente } from '@features/carpeta-pedagogica';
@@ -6,6 +6,7 @@ import { useUser } from '@entities/model-user';
 import { Card } from '@/shared/ui/card';
 import { AvisoDeError } from '@shared/ui/AvisoDeError';
 import { useHidratacionDeFicha } from '../hooks/use-hidratacion-de-ficha';
+import { huellaDeFicha } from '../lib/huella-ficha';
 import { useAutoguardadoLocal } from '../hooks/use-autoguardado-local';
 import { useAccionesDeFicha } from '../hooks/use-acciones-de-ficha';
 import { HistorialChart } from './HistorialChart';
@@ -99,14 +100,26 @@ export const LlenarFichaForm = ({
     observacionesEjeItem,
   } = estado;
 
+  // La base del autoguardado: huella de la ficha del servidor tal como se cargó.
+  const huellaBase = useMemo(() => huellaDeFicha(initialState), [initialState]);
+  const { alAutocompletar } = useAutoguardadoLocal({
+    activo: isOpen && !!visit && !!template && initialState?.estado !== 'FINALIZADO',
+    visitId: visit?.id,
+    templateId: template?.id,
+    tipoVisita: visit?.tipo,
+    estado,
+    huellaBase,
+  });
+
   /** Escribe el contexto que sugiere la ficha del docente evaluado. */
   const aplicarContextoSugerido = useCallback(
     (sugerido: Partial<ContextoDeAula>) => {
+      alAutocompletar(sugerido);
       for (const [campo, valor] of Object.entries(sugerido)) {
         setContextoCampo(campo as keyof ContextoDeAula, valor as never);
       }
     },
-    [setContextoCampo],
+    [setContextoCampo, alAutocompletar],
   );
 
 
@@ -152,14 +165,6 @@ export const LlenarFichaForm = ({
   });
 
   const isCompleted = initialState?.estado === 'FINALIZADO';
-
-  useAutoguardadoLocal({
-    activo: isOpen && !!visit && !!template && !isCompleted,
-    visitId: visit?.id,
-    templateId: template?.id,
-    tipoVisita: visit?.tipo,
-    estado,
-  });
 
   const isDirectivo = template?.tipoMonitoreo.toUpperCase().includes('DIRECTIVO');
   const esFichaDirectiva = !!isDirectivo;

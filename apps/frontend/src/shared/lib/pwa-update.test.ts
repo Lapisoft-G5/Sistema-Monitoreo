@@ -173,7 +173,9 @@ describe('setupPwaAutoUpdate', () => {
       opciones.action.onClick();
 
       expect(vaciar).toHaveBeenCalledTimes(1);
+      // Acción explícita: no la frena el enfriamiento de recargas automáticas.
       expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(reloadSpy).toHaveBeenCalledWith({ ignorarEnfriamiento: true });
     });
 
     it('si no hay recarga pendiente, cerrar la ficha no recarga', () => {

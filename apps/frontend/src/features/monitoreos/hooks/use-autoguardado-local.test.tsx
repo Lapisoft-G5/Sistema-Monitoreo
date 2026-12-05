@@ -6,7 +6,11 @@ import {
   type EstadoFormularioFicha,
   type FuenteDeEstado,
 } from '../lib/estado-formulario';
+import { huellaDeFicha } from '../lib/huella-ficha';
 import { hayFichaAbierta } from '@/shared/lib/ficha-abierta';
+const { toastInfo } = vi.hoisted(() => ({ toastInfo: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { info: toastInfo } }));
+
 import { useAutoguardadoLocal, RETARDO_AUTOGUARDADO_MS } from './use-autoguardado-local';
 import { useHidratacionDeFicha } from './use-hidratacion-de-ficha';
 
@@ -16,12 +20,15 @@ const conComentario = (generalComments: string): EstadoFormularioFicha => ({
   generalComments,
 });
 
+const HUELLA_VACIA = huellaDeFicha(null);
+
 const props = (activo: boolean, estado: EstadoFormularioFicha) => ({
   activo,
   visitId: 'v-1',
   templateId: 'pl-1',
   tipoVisita: 'DOCENTE' as const,
   estado,
+  huellaBase: HUELLA_VACIA,
 });
 
 const montar = (activo: boolean, estado: EstadoFormularioFicha) =>
@@ -90,6 +97,71 @@ describe('useAutoguardadoLocal', () => {
   });
 });
 
+describe('useAutoguardadoLocal: base del servidor', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('guarda la huella base junto con la marca', () => {
+    const { rerender } = montar(true, conComentario(''));
+    rerender(props(true, conComentario('x')));
+    act(() => {
+      vi.advanceTimersByTime(RETARDO_AUTOGUARDADO_MS);
+    });
+    const guardado = JSON.parse(localStorage.getItem(CLAVE)!);
+    expect(guardado.base).toBe(HUELLA_VACIA);
+    expect(typeof guardado.autoguardadoEn).toBe('number');
+  });
+
+  it('no deja marca si el estado no difiere de la base (cambio y vuelta atrás)', () => {
+    const { rerender } = montar(true, conComentario(''));
+    rerender(props(true, conComentario('x')));
+    rerender(props(true, conComentario('')));
+    act(() => {
+      vi.advanceTimersByTime(RETARDO_AUTOGUARDADO_MS);
+    });
+    expect(localStorage.getItem(CLAVE)).toBeNull();
+  });
+
+  it('el autocompletado del contexto no deja marca', () => {
+    const { rerender, result } = renderHook((p) => useAutoguardadoLocal(p), {
+      initialProps: props(true, FORMULARIO_VACIO),
+    });
+    act(() => result.current.alAutocompletar({ area: 'Comunicación' }));
+    rerender(
+      props(true, {
+        ...FORMULARIO_VACIO,
+        contexto: { ...FORMULARIO_VACIO.contexto, area: 'Comunicación' },
+      }),
+    );
+    act(() => {
+      vi.advanceTimersByTime(RETARDO_AUTOGUARDADO_MS);
+    });
+    expect(localStorage.getItem(CLAVE)).toBeNull();
+  });
+
+  it('tras un guardado manual en esta sesión, la base pasa a ser la del guardado', () => {
+    const { rerender } = montar(true, conComentario(''));
+    const baseGuardada = huellaDeFicha({ generalComments: 'guardado' });
+    localStorage.setItem(
+      CLAVE,
+      JSON.stringify({
+        generalComments: 'guardado',
+        estado: 'BORRADOR',
+        base: baseGuardada,
+        baseEn: Date.now(),
+      }),
+    );
+    rerender(props(true, conComentario('guardado y algo más')));
+    act(() => {
+      vi.advanceTimersByTime(RETARDO_AUTOGUARDADO_MS);
+    });
+    expect(JSON.parse(localStorage.getItem(CLAVE)!).base).toBe(baseGuardada);
+  });
+});
+
 describe('hidratación: local frente a servidor', () => {
   beforeEach(() => localStorage.clear());
 
@@ -107,29 +179,66 @@ describe('hidratación: local frente a servidor', () => {
     return hidratar.mock.calls[0][0] as FuenteDeEstado;
   };
 
-  it('el autoguardado local, más reciente, gana al borrador del servidor', () => {
+  const SERVIDOR = { estado: 'BORRADOR', generalComments: 'servidor' } as FuenteDeEstado;
+
+  beforeEach(() => toastInfo.mockClear());
+
+  it('mismo servidor del que partió el autoguardado: gana el local', () => {
     localStorage.setItem(
       CLAVE,
       JSON.stringify({
         estado: 'BORRADOR',
         generalComments: 'local nuevo',
         autoguardadoEn: Date.now(),
+        base: huellaDeFicha(SERVIDOR),
       }),
     );
-    const fuente = hidratarCon({ estado: 'BORRADOR', generalComments: 'servidor viejo' });
+    const fuente = hidratarCon(SERVIDOR);
     expect(fuente.generalComments).toBe('local nuevo');
+    expect(toastInfo).not.toHaveBeenCalled();
+  });
+
+  it('servidor cambiado desde otro equipo: gana el servidor, se avisa y se aparta el local', async () => {
+    localStorage.setItem(
+      CLAVE,
+      JSON.stringify({
+        estado: 'BORRADOR',
+        generalComments: 'local viejo',
+        autoguardadoEn: Date.now(),
+        base: huellaDeFicha({ generalComments: 'otra version' }),
+      }),
+    );
+    const fuente = hidratarCon(SERVIDOR);
+    expect(fuente.generalComments).toBe('servidor');
+    await Promise.resolve();
+    expect(toastInfo).toHaveBeenCalledWith(
+      'Esta ficha se actualizó desde otro equipo; se cargó la versión guardada.',
+    );
+    expect(localStorage.getItem(CLAVE)).toBeNull();
+  });
+
+  it('sin ficha en el servidor la base es la huella de vacío y gana el local', () => {
+    localStorage.setItem(
+      CLAVE,
+      JSON.stringify({ generalComments: 'local', autoguardadoEn: Date.now(), base: HUELLA_VACIA }),
+    );
+    const hidratar = vi.fn();
+    renderHook(() =>
+      useHidratacionDeFicha({ abierta: true, visitaId: 'v-1', templateId: 'pl-1', hidratar }),
+    );
+    expect(hidratar.mock.calls[0][0]).toEqual(expect.objectContaining({ generalComments: 'local' }));
   });
 
   it('sin marca de autoguardado se conserva el comportamiento previo (servidor manda)', () => {
     localStorage.setItem(CLAVE, JSON.stringify({ estado: 'BORRADOR', generalComments: 'local' }));
-    const fuente = hidratarCon({ estado: 'BORRADOR', generalComments: 'servidor' });
+    const fuente = hidratarCon(SERVIDOR);
     expect(fuente.generalComments).toBe('servidor');
   });
 
   it('una ficha finalizada en el servidor siempre gana', () => {
     localStorage.setItem(
       CLAVE,
-      JSON.stringify({ generalComments: 'local', autoguardadoEn: Date.now() }),
+      JSON.stringify({ generalComments: 'local', autoguardadoEn: Date.now(), base: 'x' }),
     );
     const fuente = hidratarCon({ estado: 'FINALIZADO', generalComments: 'final' });
     expect(fuente.generalComments).toBe('final');

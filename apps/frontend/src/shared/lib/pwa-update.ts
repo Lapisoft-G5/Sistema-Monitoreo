@@ -27,7 +27,8 @@ export function setupPwaAutoUpdate(): void {
     if (!recargaPendiente) return;
     recargaPendiente = false;
     toast.dismiss(ID_AVISO);
-    reloadForNewVersion();
+    // La nueva versión ya estaba confirmada: la espera fue por la ficha.
+    reloadForNewVersion({ ignorarEnfriamiento: true });
   });
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {

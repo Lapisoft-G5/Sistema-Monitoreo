@@ -83,7 +83,7 @@ export const CalendarioSidebar = ({
   );
 
   // Consulta de todas las fichas levantadas para esta visita (soporte de ficha dual/múltiple)
-  const { data: fichasDeVisita = [] } = useQuery<IFichaMonitoreo[]>({
+  const { data: fichasDeVisita = [], isSuccess: fichasCargadas } = useQuery<IFichaMonitoreo[]>({
     queryKey: ['fichas', 'visita', selectedVisit?.id],
     queryFn: async () => {
       if (!selectedVisit?.id) return [];
@@ -186,9 +186,12 @@ export const CalendarioSidebar = ({
    */
   const abrirPaginaDeFicha = (visit: Cronograma, template: Plantilla) => {
     const fichaExistente = fichasDeVisita.find((f) => f.plantillaId === template.id);
-    const initialState: DatosFicha | undefined = fichaExistente
+    // `null` solo si la consulta ya respondió y no hay ficha; antes se desconoce.
+    const initialState: DatosFicha | null | undefined = fichaExistente
       ? fichaAEstadoFormulario(fichaExistente)
-      : undefined;
+      : fichasCargadas
+        ? null
+        : undefined;
 
     navigate(`/monitoreo/ficha/${visit.id}?plantillaId=${template.id}`, {
       state: { visit, template, initialState },

@@ -163,6 +163,8 @@ describe('setupPwaAutoUpdate', () => {
 
       marcarFichaCerrada(vaciar);
       expect(reloadSpy).toHaveBeenCalledTimes(1);
+      // La espera fue por la ficha: este camino no puede perderse por el enfriamiento.
+      expect(reloadSpy).toHaveBeenCalledWith({ ignorarEnfriamiento: true });
     });
 
     it('«Actualizar ahora» fuerza el autoguardado y recarga', () => {

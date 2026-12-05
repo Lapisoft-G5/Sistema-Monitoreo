@@ -95,9 +95,20 @@ export function useFichaPersistence({
       estadoLocal: 'BORRADOR' | 'FINALIZADO',
     ) => {
       await encolar(tipo, payload);
+      const clave = claveEstadoLocal(payload.visitId, plantillaId);
+      const previo = leerEstadoGuardado(localStorage.getItem(clave));
+      // Lo encolado aún no está en el servidor: el local se marca como más
+      // reciente y conserva la base anterior, para ganarle a la ficha vieja del
+      // servidor hasta que se sincronice.
       safeSetLocalStorage(
-        claveEstadoLocal(payload.visitId, plantillaId),
-        JSON.stringify({ ...payload.datos, estado: estadoLocal }),
+        clave,
+        JSON.stringify({
+          ...payload.datos,
+          estado: estadoLocal,
+          autoguardadoEn: previo?.autoguardadoEn ?? Date.now(),
+          base: previo?.base,
+          baseEn: previo?.baseEn,
+        }),
       );
       marcarEstadoVisita(payload.visitId, estadoLocal === 'FINALIZADO' ? 'COMPLETADO' : 'EN_PROCESO');
       toast.info(

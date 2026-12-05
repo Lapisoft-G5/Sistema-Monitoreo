@@ -22,13 +22,17 @@ const conComentario = (generalComments: string): EstadoFormularioFicha => ({
 
 const HUELLA_VACIA = huellaDeFicha(null);
 
-const props = (activo: boolean, estado: EstadoFormularioFicha) => ({
+const props = (
+  activo: boolean,
+  estado: EstadoFormularioFicha,
+  huellaBase: string | null = HUELLA_VACIA,
+) => ({
   activo,
   visitId: 'v-1',
   templateId: 'pl-1',
   tipoVisita: 'DOCENTE' as const,
   estado,
-  huellaBase: HUELLA_VACIA,
+  huellaBase,
 });
 
 const montar = (activo: boolean, estado: EstadoFormularioFicha) =>
@@ -162,10 +166,51 @@ describe('useAutoguardadoLocal: base del servidor', () => {
   });
 });
 
+describe('useAutoguardadoLocal: servidor desconocido y guardado inmediato', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('con la base desconocida no inventa una: escribe sin base', () => {
+    const { rerender } = renderHook((p) => useAutoguardadoLocal(p), {
+      initialProps: props(true, conComentario(''), null),
+    });
+    rerender(props(true, conComentario('x'), null));
+    act(() => {
+      vi.advanceTimersByTime(RETARDO_AUTOGUARDADO_MS);
+    });
+    const guardado = JSON.parse(localStorage.getItem(CLAVE)!);
+    expect(guardado.generalComments).toBe('x');
+    expect(guardado.autoguardadoEn).toBeDefined();
+    expect(guardado.base).toBeUndefined();
+  });
+
+  it('guardarAhora escribe de inmediato conservando base y baseEn existentes', () => {
+    const { result } = renderHook((p) => useAutoguardadoLocal(p), {
+      initialProps: props(true, conComentario('')),
+    });
+    const baseGuardada = huellaDeFicha({ generalComments: 'guardado' });
+    const baseEn = Date.now();
+    localStorage.setItem(
+      CLAVE,
+      JSON.stringify({ generalComments: 'guardado', base: baseGuardada, baseEn }),
+    );
+
+    act(() => result.current.guardarAhora(conComentario('con evidencia')));
+
+    const guardado = JSON.parse(localStorage.getItem(CLAVE)!);
+    expect(guardado.generalComments).toBe('con evidencia');
+    expect(guardado.base).toBe(baseGuardada);
+    expect(typeof guardado.autoguardadoEn).toBe('number');
+  });
+});
+
 describe('hidratación: local frente a servidor', () => {
   beforeEach(() => localStorage.clear());
 
-  const hidratarCon = (initialState: FuenteDeEstado) => {
+  const hidratarCon = (initialState: FuenteDeEstado | null | undefined) => {
     const hidratar = vi.fn();
     renderHook(() =>
       useHidratacionDeFicha({
@@ -242,5 +287,41 @@ describe('hidratación: local frente a servidor', () => {
     );
     const fuente = hidratarCon({ estado: 'FINALIZADO', generalComments: 'final' });
     expect(fuente.generalComments).toBe('final');
+  });
+
+  it('servidor desconocido (undefined) con autoguardado: gana el local, sin borrar ni avisar', () => {
+    localStorage.setItem(
+      CLAVE,
+      JSON.stringify({ generalComments: 'local', autoguardadoEn: Date.now(), base: 'otra' }),
+    );
+    const fuente = hidratarCon(undefined);
+    expect(fuente.generalComments).toBe('local');
+    expect(localStorage.getItem(CLAVE)).not.toBeNull();
+    expect(toastInfo).not.toHaveBeenCalled();
+  });
+
+  it('servidor confirmado sin ficha (null) y base distinta: gana el servidor vacío con aviso', async () => {
+    localStorage.setItem(
+      CLAVE,
+      JSON.stringify({ generalComments: 'local', autoguardadoEn: Date.now(), base: 'otra' }),
+    );
+    const fuente = hidratarCon(null);
+    expect(fuente).toBeNull();
+    await Promise.resolve();
+    expect(toastInfo).toHaveBeenCalled();
+    expect(localStorage.getItem(CLAVE)).toBeNull();
+  });
+
+  it('servidor confirmado sin ficha (null) y base de vacío: gana el local', () => {
+    localStorage.setItem(
+      CLAVE,
+      JSON.stringify({ generalComments: 'local', autoguardadoEn: Date.now(), base: HUELLA_VACIA }),
+    );
+    expect(hidratarCon(null).generalComments).toBe('local');
+  });
+
+  it('autoguardado sin base (se escribió con el servidor desconocido): gana el local', () => {
+    localStorage.setItem(CLAVE, JSON.stringify({ generalComments: 'local', autoguardadoEn: 1 }));
+    expect(hidratarCon(SERVIDOR).generalComments).toBe('local');
   });
 });

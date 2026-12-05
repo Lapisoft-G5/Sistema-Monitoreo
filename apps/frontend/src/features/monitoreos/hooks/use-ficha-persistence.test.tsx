@@ -208,4 +208,32 @@ describe('guardarBorrador: base del autoguardado', () => {
     expect(local.autoguardadoEn).toBeUndefined();
     expect(local.generalComments).toBe('Guardado en el servidor');
   });
+
+  describe('offline', () => {
+    it('al encolar conserva la marca de autoguardado y la base anterior', async () => {
+      vi.mocked(guardarBorradorFicha).mockRejectedValue(new Error('sin red'));
+      localStorage.setItem(
+        CLAVE_LOCAL,
+        JSON.stringify({ generalComments: 'V1', autoguardadoEn: 7, base: 'b1', baseEn: 5 }),
+      );
+
+      await hook().guardarBorrador('v-1', datos);
+
+      const local = JSON.parse(localStorage.getItem(CLAVE_LOCAL)!);
+      expect(local.generalComments).toBe('Guardado en el servidor');
+      expect(local.autoguardadoEn).toBe(7);
+      expect(local.base).toBe('b1');
+      expect(local.baseEn).toBe(5);
+    });
+
+    it('sin autoguardado previo, el envío encolado igual queda marcado para ganar al servidor', async () => {
+      vi.mocked(guardarBorradorFicha).mockRejectedValue(new Error('sin red'));
+
+      await hook().guardarBorrador('v-1', datos);
+
+      const local = JSON.parse(localStorage.getItem(CLAVE_LOCAL)!);
+      expect(typeof local.autoguardadoEn).toBe('number');
+      expect(local.base).toBeUndefined();
+    });
+  });
 });

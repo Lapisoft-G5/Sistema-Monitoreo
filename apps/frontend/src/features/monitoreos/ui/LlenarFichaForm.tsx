@@ -20,17 +20,13 @@ import { idDeFicha } from '../lib/id-de-ficha';
 import { fichasApi } from '../api/fichas.api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { safeSetLocalStorage } from '@/shared/lib/utils';
 import { useFormularioFicha } from '../hooks/use-formulario-ficha';
 import { useDocenteEvaluado } from '../hooks/use-docente-evaluado';
 import { resolverCalificacion } from '../lib/calificacion-presentacion';
 import { esDirectorDeLaVisita, rolDeFirma } from '../lib/rol-de-firma';
 import type { DatosFicha } from '../lib/ficha-estado';
 import type { ContextoDeAula } from '../lib/estado-formulario';
-import {
-  aDatosFicha,
-  claveEstadoLocal,
-} from '../lib/estado-formulario';
+import { aDatosFicha } from '../lib/estado-formulario';
 import { ContextoDeAulaSeccion } from './ficha/ContextoDeAulaSeccion';
 import { PanelDesempenos } from './ficha/PanelDesempenos';
 import { ConsolidadoSeccion } from './ficha/ConsolidadoSeccion';
@@ -57,7 +53,8 @@ interface LlenarFichaFormProps {
   onSave?: (visitId: string, datos: DatosFicha) => void;
   onFinalize?: (visitId: string, datos: DatosFicha) => void;
   /** Estado con el que abrir el formulario, si se reabre una ficha ya cargada. */
-  initialState?: DatosFicha;
+  /** Estado con el que abrir; `null` = el servidor no tiene ficha, ausente = se desconoce. */
+  initialState?: DatosFicha | null;
 }
 
 export const LlenarFichaForm = ({
@@ -101,8 +98,11 @@ export const LlenarFichaForm = ({
   } = estado;
 
   // La base del autoguardado: huella de la ficha del servidor tal como se cargó.
-  const huellaBase = useMemo(() => huellaDeFicha(initialState), [initialState]);
-  const { alAutocompletar } = useAutoguardadoLocal({
+  const huellaBase = useMemo(
+    () => (initialState === undefined ? null : huellaDeFicha(initialState)),
+    [initialState],
+  );
+  const { alAutocompletar, guardarAhora } = useAutoguardadoLocal({
     activo: isOpen && !!visit && !!template && initialState?.estado !== 'FINALIZADO',
     visitId: visit?.id,
     templateId: template?.id,
@@ -152,7 +152,7 @@ export const LlenarFichaForm = ({
     visitId: visit?.id,
     templateId: template?.id,
     evaluadoId: visit?.evaluadoId,
-    initialState,
+    initialState: initialState ?? undefined,
     onAutocompletarContexto: aplicarContextoSugerido,
   });
 
@@ -407,14 +407,9 @@ export const LlenarFichaForm = ({
                 evidencias: evidenciaUrls,
                 onEvidencias: (siguientes) => {
                   setEvidenciaUrls(siguientes);
-                  // Se persiste el estado completo: antes se armaba a mano y
-                  // perdía las observaciones de ejes y el contexto de aula.
-                  safeSetLocalStorage(
-                    claveEstadoLocal(visit.id, template.id),
-                    JSON.stringify(
-                      aDatosFicha({ ...estado, evidenciaUrls: siguientes }, visit.tipo),
-                    ),
-                  );
+                  // Se persiste el estado completo (no las observaciones de ejes ni el
+                  // contexto a medias) por el autoguardado, que conserva la marca y la base.
+                  guardarAhora({ ...estado, evidenciaUrls: siguientes });
                 },
                 onVerImagen: setPreviewImageUrl,
               }}

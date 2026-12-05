@@ -43,7 +43,14 @@ export function useHidratacionDeFicha({
     let fuente: FuenteDeEstado | null;
     if (initialState?.estado === 'FINALIZADO') {
       fuente = initialState;
-    } else if (local?.autoguardadoEn && local.base === huellaDeFicha(initialState)) {
+    } else if (
+      local?.autoguardadoEn &&
+      // `undefined` = servidor desconocido (apertura en frío, ficha aún sin cargar,
+      // sin red): no hay con qué comparar y no se descarta nada. `null` = servidor
+      // confirmado sin ficha. Un autoguardado sin base se escribió sin conocer
+      // el servidor y tampoco puede refutarse.
+      (initialState === undefined || !local.base || local.base === huellaDeFicha(initialState))
+    ) {
       // Autoguardado local: son ediciones posteriores al último guardado manual
       // (que borra la marca) y el servidor sigue igual que cuando se empezó a
       // editar (misma huella): nadie guardó en otro lado. Lo local gana entero.

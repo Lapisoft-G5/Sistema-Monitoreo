@@ -31,7 +31,8 @@ import { MigracionPlantillaFicha } from './MigracionPlantillaFicha';
 interface LlenarFichaLocationState {
   visit?: Cronograma;
   template?: Plantilla;
-  initialState?: DatosFicha;
+  /** `null`: el servidor no tiene ficha; ausente: no se sabe. */
+  initialState?: DatosFicha | null;
 }
 
 export const LlenarFichaPage = () => {

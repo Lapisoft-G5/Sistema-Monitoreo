@@ -20,8 +20,11 @@ interface Opciones {
   templateId?: string;
   tipoVisita?: Parameters<typeof aDatosFicha>[1];
   estado: EstadoFormularioFicha;
-  /** Huella de la ficha del servidor tal como se cargó (o de «vacío» si no existe). */
-  huellaBase: string;
+  /**
+   * Huella de la ficha del servidor tal como se cargó (la de «vacío» si se confirmó
+   * que no existe). `null` si no se conoce el servidor: no se inventa una base.
+   */
+  huellaBase: string | null;
 }
 
 /**
@@ -84,7 +87,10 @@ export function useAutoguardadoLocal({
         (comparable.contexto as unknown as Record<string, unknown>)[k] = base.current.contexto[k];
       }
     }
-    const difiere = huellaDeFicha(aDatosFicha(comparable, tipoVisita)) !== baseVigente;
+    // Sin servidor conocido se compara contra lo hidratado al abrir.
+    const referencia =
+      baseVigente ?? (base.current ? huellaDeFicha(aDatosFicha(base.current, tipoVisita)) : null);
+    const difiere = huellaDeFicha(aDatosFicha(comparable, tipoVisita)) !== referencia;
 
     // Sin diferencias no se deja marca; si había una, se retira conservando el contenido.
     if (!difiere && !previo?.autoguardadoEn) return;
@@ -95,8 +101,7 @@ export function useAutoguardadoLocal({
         ...aDatosFicha(aEscribir, tipoVisita),
         estado: aEscribir.estado ?? previo?.estado ?? 'BORRADOR',
         ...(difiere ? { autoguardadoEn: Date.now() } : {}),
-        base: baseVigente,
-        baseEn: Date.now(),
+        ...(baseVigente ? { base: baseVigente, baseEn: Date.now() } : {}),
       }),
     );
   }, [visitId, templateId, tipoVisita, huellaBase]);
@@ -127,5 +132,14 @@ export function useAutoguardadoLocal({
     temporizador.current = setTimeout(vaciar, RETARDO_AUTOGUARDADO_MS);
   }, [activo, estado, vaciar]);
 
-  return { alAutocompletar };
+  /** Escribe de inmediato un estado (p. ej. tras subir una evidencia), con la misma lógica. */
+  const guardarAhora = useCallback(
+    (nuevo: EstadoFormularioFicha) => {
+      pendiente.current = nuevo;
+      vaciar();
+    },
+    [vaciar],
+  );
+
+  return { alAutocompletar, guardarAhora };
 }

@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Cronograma } from '@entities/model-cronogramas';
 import { FEATURES } from '@shared/config/features';
 import { safeSetLocalStorage } from '@/shared/lib/utils';
-import { huellaDeFicha } from '../lib/huella-ficha';
+import { huellaDelServidor } from '../lib/huella-ficha';
+import { leerEstadoGuardado, type FuenteDeEstado } from '../lib/estado-formulario';
 import { fichaAEstadoFormulario, type DatosFicha } from '../lib/ficha-estado';
 import {
   finalizarFichaCompleta,
@@ -147,16 +148,26 @@ export function useFichaPersistence({
       try {
         await guardarBorradorFicha(payload);
         if (!FEATURES.apiOnly) {
-          safeSetLocalStorage(
-            claveEstadoLocal(visitId, plantillaId),
-            // La base pasa a ser lo que quedó en el servidor; sin marca de autoguardado.
-            JSON.stringify({
-              ...datos,
-              estado: 'BORRADOR',
-              base: huellaDeFicha(datos),
-              baseEn: Date.now(),
-            }),
-          );
+          const clave = claveEstadoLocal(visitId, plantillaId);
+          const previo = leerEstadoGuardado(localStorage.getItem(clave));
+          // La base pasa a ser lo que quedó en el servidor, releído y huellado por
+          // la misma ruta que la hidratación (el backend puede normalizar lo
+          // enviado). Si la relectura falla se deja la base anterior: es lo seguro.
+          let base: Pick<FuenteDeEstado, 'base' | 'baseEn'> = {
+            base: previo?.base,
+            baseEn: previo?.baseEn,
+          };
+          try {
+            const { fichasApi } = await import('@/features/monitoreos/api/fichas.api');
+            const releida = plantillaId
+              ? await fichasApi.findByVisitaYPlantilla(visitId, plantillaId)
+              : await fichasApi.findByVisita(visitId);
+            if (releida) base = { base: huellaDelServidor(releida), baseEn: Date.now() };
+          } catch (error) {
+            console.warn('No se pudo releer la ficha para fijar la base del autoguardado:', error);
+          }
+          // Sin marca de autoguardado: lo guardado ya está en el servidor.
+          safeSetLocalStorage(clave, JSON.stringify({ ...datos, estado: 'BORRADOR', ...base }));
         }
         await qc.invalidateQueries({ queryKey: ['fichas'] });
         await qc.invalidateQueries({ queryKey: ['cronogramas'] });

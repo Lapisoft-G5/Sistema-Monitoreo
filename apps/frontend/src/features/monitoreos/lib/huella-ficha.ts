@@ -1,4 +1,5 @@
 import { hidratarFormulario, type FuenteDeEstado } from './estado-formulario';
+import { fichaAEstadoFormulario, type FichaPersistida } from './ficha-estado';
 
 /**
  * Huella determinista del contenido de una ficha tal como la ve el formulario.
@@ -33,6 +34,14 @@ function hash(texto: string): string {
   for (let i = 0; i < texto.length; i++) h = ((h << 5) + h + texto.charCodeAt(i)) | 0;
   return (h >>> 0).toString(16);
 }
+
+/**
+ * Huella de la ficha del servidor, por la misma ruta que sigue la hidratación:
+ * `fichaAEstadoFormulario` y luego `huellaDeFicha`. Sin ficha, la de «vacío».
+ * Úsese tanto al fijar la `base` como al compararla, para que no diverjan.
+ */
+export const huellaDelServidor = (ficha: FichaPersistida | null | undefined): string =>
+  huellaDeFicha(ficha ? fichaAEstadoFormulario(ficha) : null);
 
 export function huellaDeFicha(fuente: FuenteDeEstado | null | undefined): string {
   const f = hidratarFormulario(fuente);

@@ -12,6 +12,7 @@ import { useScope, useCan } from '@shared/auth';
 import {
   reportesPropios,
   reportesVisibles,
+  tieneVistaDeEvaluado,
   veSoloLoQueMonitoreo,
 } from '@features/reportes/lib/visibilidad-reportes';
 import { monitoresDelReporte } from '@features/reportes/lib/monitores-del-reporte';
@@ -40,7 +41,7 @@ export const ReportesPage = () => {
   // viendo el listado general en esta ruta; el monitoreo realizado vive en
   // «monitoreo/reportes», donde esta vista no aplica.
   const isEvaluatedView =
-    isMyReportsPath && (user?.role === RoleCode.DOCENTE || !!user?.docenteId);
+    isMyReportsPath && tieneVistaDeEvaluado(user);
 
   // Quienes figuran como AUTOR de una ficha, y por tanto ven «completadas por
   // usted» en lugar de «completadas por los especialistas».

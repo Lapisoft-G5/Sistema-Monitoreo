@@ -131,7 +131,25 @@ describe('puedeDecidirReprogramacion', () => {
       );
     });
 
-    it('no decide fuera de Secundaria', () => {
+    it('decide una solicitud de su subdirector en cualquier nivel', () => {
+      for (const nivel of [NivelEducativoEBR.PRIMARIA, NivelEducativoEBR.INICIAL]) {
+        expect(
+          puedeDecidirReprogramacion(director, visita({ nivel }), RoleCode.SUBDIRECTOR),
+        ).toBe(true);
+      }
+    });
+
+    it('no decide la del subdirector de otro colegio', () => {
+      expect(
+        puedeDecidirReprogramacion(
+          director,
+          visita({ nivel: NivelEducativoEBR.PRIMARIA, institucionId: 'ie-9' }),
+          RoleCode.SUBDIRECTOR,
+        ),
+      ).toBe(false);
+    });
+
+    it('no decide fuera de Secundaria lo pedido por coordinador o jefe de taller', () => {
       expect(
         puedeDecidirReprogramacion(
           director,

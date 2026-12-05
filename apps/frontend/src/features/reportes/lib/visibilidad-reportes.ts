@@ -52,6 +52,17 @@ export interface ReporteVisible {
   institucionId: string;
 }
 
+/**
+ * ¿Esta persona ve «Fichas Completadas» como evaluada (vista «mis reportes»)?
+ *
+ * Es el docente y todo cargo con registro de Docente (`docenteId`): director de
+ * I.E., subdirector, coordinador pedagógico, jefe de taller. Lo usan la página
+ * de reportes y el menú, para que ambos coincidan.
+ */
+export const tieneVistaDeEvaluado = (
+  usuario: Pick<UsuarioDeReportes, 'role' | 'docenteId'> | null | undefined,
+): boolean => !!usuario && (usuario.role === RoleCode.DOCENTE || !!usuario.docenteId);
+
 /** ¿La visita evalúa a esta persona? */
 const evaluaAlUsuario = (reporte: ReporteVisible, usuario: UsuarioDeReportes): boolean =>
   !!usuario.docenteId && !!reporte.evaluadoId && reporte.evaluadoId === usuario.docenteId;

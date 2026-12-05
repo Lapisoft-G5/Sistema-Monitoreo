@@ -365,7 +365,7 @@ export class NotificationsService {
 
       // Enrutamiento dedicado según quién solicita (rol al momento de crear la solicitud).
       if (this.esSolicitanteDeIE(s.solicitanteRolAlCrear)) {
-        // Nivel IE (Secundaria): resuelve el Director de la propia IE.
+        // Nivel IE: resuelve el Director de la propia IE.
         const dir = await this.getDirectorIE(c.institucionId);
         if (dir) destinatarios.push(dir);
       } else {
@@ -530,9 +530,17 @@ export class NotificationsService {
 
   // ── Helpers de enrutamiento de reprogramación ────────────────────────
 
-  /** True cuando la solicitud proviene del nivel IE (Secundaria): coordinador o jefe de taller. */
+  /**
+   * True cuando la solicitud proviene del nivel IE: coordinador pedagógico o jefe
+   * de taller (solo Secundaria) y subdirector (cualquier nivel). La resuelve el
+   * director de la propia I.E.
+   */
   private esSolicitanteDeIE(rol?: string | null): boolean {
-    return rol === RoleCode.COORDINADOR_PEDAGOGICO || rol === RoleCode.JEFE_TALLER;
+    return (
+      rol === RoleCode.COORDINADOR_PEDAGOGICO ||
+      rol === RoleCode.JEFE_TALLER ||
+      rol === RoleCode.SUBDIRECTOR
+    );
   }
 
   /**

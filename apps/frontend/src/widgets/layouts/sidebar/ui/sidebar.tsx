@@ -9,6 +9,7 @@ import { Button } from '@shared/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@shared/ui/collapsible';
 import { useSolicitudesPendientesCount } from '@features/visit-requests';
 import { useCan, useScope, Capability } from '@shared/auth';
+import { tieneVistaDeEvaluado } from '@features/reportes/lib/visibilidad-reportes';
 
 // Importamos la configuración pura
 import { SIDEBAR_CONFIG } from '../config/config';
@@ -96,7 +97,19 @@ export const Sidebar = () => {
 
           // Procesa ítems con lógica de rol y auto-aplanado para hijos únicos
           const processedItems = baseItems.map((item) => {
-            const visibleChildren = item.children.filter((c) => has(c.id as string));
+            // En Reportes, el personal de I.E. con registro de docente ve en
+            // «/reportes» solo las fichas hechas a su persona: «Monitoreos
+            // Realizados» (/monitoreo/reportes) le da las de su institución o las
+            // que hizo como monitor. Quien ya ve la vista general no lo necesita.
+            const vistaDeEvaluado = tieneVistaDeEvaluado(user);
+            const visibleChildren = item.children
+              .filter((c) => has(c.id as string))
+              .filter((c) => c.id !== 'monitoreo_reportes' || vistaDeEvaluado)
+              .map((c) =>
+                c.id === 'reportes_fichas' && vistaDeEvaluado && !isEvaluatedRole
+                  ? { ...c, label: 'Mis Fichas' }
+                  : c,
+              );
 
             if (item.id === 'reportes' && isEvaluatedRole) {
               return {

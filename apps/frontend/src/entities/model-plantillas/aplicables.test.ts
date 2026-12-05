@@ -139,6 +139,64 @@ describe('plantillasAplicables', () => {
       expect(idsDe(plantillasAplicables([delColega], enInstitucion))).toEqual([]);
     });
 
+    describe('subdirector', () => {
+      const comoSubdirector = contexto({
+        esInstitucion: true,
+        institucionUsuarioId: IE_PROPIA,
+        esSubdirector: true,
+      });
+
+      it('ofrece la plantilla del director de su misma I.E.', () => {
+        const delDirector = plantilla({
+          id: 'ie-dir',
+          creadoPorRole: 'director_ie',
+          ieId: IE_PROPIA,
+          creadoPorId: 'u-dir',
+        });
+
+        expect(idsDe(plantillasAplicables([delDirector], comoSubdirector))).toEqual(['ie-dir']);
+      });
+
+      it('no ofrece la del director de otra I.E.', () => {
+        const ajena = plantilla({
+          id: 'ie-dir-ajena',
+          creadoPorRole: 'director_ie',
+          ieId: IE_AJENA,
+          creadoPorId: 'u-dir-9',
+        });
+
+        expect(idsDe(plantillasAplicables([ajena], comoSubdirector))).toEqual([]);
+      });
+
+      it('no ofrece la del coordinador ni la del jefe de taller de su I.E.', () => {
+        const delCoord = plantilla({
+          id: 'c',
+          creadoPorRole: 'coordinador_pedagogico',
+          ieId: IE_PROPIA,
+          creadoPorId: 'u-9',
+        });
+        const delTaller = plantilla({
+          id: 't',
+          creadoPorRole: 'jefe_taller',
+          ieId: IE_PROPIA,
+          creadoPorId: 'u-8',
+        });
+
+        expect(idsDe(plantillasAplicables([delCoord, delTaller], comoSubdirector))).toEqual([]);
+      });
+
+      it('sin ser subdirector, la del director de la I.E. no se ofrece a otra persona', () => {
+        const delDirector = plantilla({
+          id: 'ie-dir',
+          creadoPorRole: 'director_ie',
+          ieId: IE_PROPIA,
+          creadoPorId: 'u-dir',
+        });
+
+        expect(idsDe(plantillasAplicables([delDirector], enInstitucion))).toEqual([]);
+      });
+    });
+
     it('nunca ofrece las de otra institución', () => {
       // Es el error que no se ve: el rótulo de la copia ajena es idéntico.
       const ofrecidas = plantillasAplicables(CATALOGO, enInstitucion);

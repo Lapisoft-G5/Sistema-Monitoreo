@@ -21,6 +21,7 @@ import {
   guardVisibilidad,
   guardModificacion,
   validarAnioAcademico,
+  asegurarNoEsSubdirector,
 } from './plantilla-service.validator.js';
 
 @Injectable()
@@ -119,6 +120,7 @@ export class PlantillaService {
   }
 
   async create(dto: CreatePlantillaDto, session: SessionUser): Promise<IPlantilla> {
+    asegurarNoEsSubdirector(session);
     // El coordinador y el jefe de taller no crean su plantilla hasta que el
     // director de la I.E. sentó las bases (plan anual + plantilla vigente).
     await this.prerrequisitos.asegurar(session);
@@ -225,13 +227,12 @@ export class PlantillaService {
 
     const isSchoolStaffUser =
       session.role === RoleCode.DIRECTOR_INSTITUCION ||
-      session.role === RoleCode.SUBDIRECTOR ||
       session.role === RoleCode.COORDINADOR_PEDAGOGICO ||
       session.role === RoleCode.JEFE_TALLER;
 
     if (session.role !== RoleCode.JEFE_GESTION && !isSchoolStaffUser) {
       throw new ForbiddenException(
-        'Solo el Jefe de Gestion, Director IE, Subdirector, Coordinador o Jefe de Taller pueden eliminar plantillas.',
+        'Solo el Jefe de Gestion, Director IE, Coordinador o Jefe de Taller pueden eliminar plantillas.',
       );
     }
 
@@ -272,6 +273,7 @@ export class PlantillaService {
     descripcion?: string,
     anioAcademico?: number,
   ): Promise<IPlantilla> {
+    asegurarNoEsSubdirector(session);
     const original = await this.repository.findById(id);
     if (!original) throw new NotFoundException(`Plantilla ${id} no encontrada.`);
 
@@ -286,13 +288,12 @@ export class PlantillaService {
 
     const isSchoolStaffUserDupl =
       session.role === RoleCode.DIRECTOR_INSTITUCION ||
-      session.role === RoleCode.SUBDIRECTOR ||
       session.role === RoleCode.COORDINADOR_PEDAGOGICO ||
       session.role === RoleCode.JEFE_TALLER;
 
     if (session.role !== RoleCode.JEFE_GESTION && !isSchoolStaffUserDupl) {
       throw new ForbiddenException(
-        'Solo Jefe de Gestion, Directores IE, Subdirectores, Coordinadores o Jefes de Taller pueden duplicar plantillas.',
+        'Solo Jefe de Gestion, Directores IE, Coordinadores o Jefes de Taller pueden duplicar plantillas.',
       );
     }
 

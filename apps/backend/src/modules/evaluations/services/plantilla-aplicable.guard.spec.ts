@@ -24,8 +24,19 @@ const otraCoordinadora = {
   institucionId: 'ie-1',
 };
 
-const deLaUgel = { institucionId: null, autorId: 'u-jefe' };
-const suPropia = { institucionId: 'ie-1', autorId: 'u-coord' };
+const deLaUgel = { institucionId: null, autorId: 'u-jefe', rolAutorAlCrear: 'jefe_gestion' };
+const suPropia = {
+  institucionId: 'ie-1',
+  autorId: 'u-coord',
+  rolAutorAlCrear: 'coordinador_pedagogico',
+};
+const delDirector = { institucionId: 'ie-1', autorId: 'u-dir', rolAutorAlCrear: 'director_ie' };
+const delDirectorAjeno = {
+  institucionId: 'ie-9',
+  autorId: 'u-dir-9',
+  rolAutorAlCrear: 'director_ie',
+};
+const subdirector = { id: 'u-sub', role: RoleCode.SUBDIRECTOR, institucionId: 'ie-1' };
 
 describe('puedeAplicarPlantilla', () => {
   it('cualquiera aplica las fichas de la UGEL', () => {
@@ -62,6 +73,31 @@ describe('puedeAplicarPlantilla', () => {
 
     expect(puedeAplicarPlantilla(deLaUgel, especialista)).toBe(true);
     expect(puedeAplicarPlantilla(suPropia, especialista)).toBe(false);
+  });
+});
+
+describe('puedeAplicarPlantilla: subdirector', () => {
+  it('aplica la plantilla del director de su misma I.E.', () => {
+    expect(puedeAplicarPlantilla(delDirector, subdirector)).toBe(true);
+  });
+
+  it('no aplica la del director de otra I.E.', () => {
+    expect(puedeAplicarPlantilla(delDirectorAjeno, subdirector)).toBe(false);
+  });
+
+  it('no aplica la del coordinador ni la del jefe de taller de su I.E.', () => {
+    expect(puedeAplicarPlantilla(suPropia, subdirector)).toBe(false);
+    expect(
+      puedeAplicarPlantilla({ ...suPropia, rolAutorAlCrear: 'jefe_taller' }, subdirector),
+    ).toBe(false);
+  });
+
+  it('sigue aplicando las de la UGEL', () => {
+    expect(puedeAplicarPlantilla(deLaUgel, subdirector)).toBe(true);
+  });
+
+  it('el coordinador no gana acceso a la del director por esta regla', () => {
+    expect(puedeAplicarPlantilla(delDirector, coordinadora)).toBe(false);
   });
 });
 

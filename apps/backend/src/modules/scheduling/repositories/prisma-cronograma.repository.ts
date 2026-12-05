@@ -43,6 +43,9 @@ const AUTOR_DE_PLANTILLA_POR_ROL: Record<string, string> = {
   jefe_taller: 'jefe_taller',
 };
 
+/** Roles cuya plantilla es de la persona y no de la institucion. */
+const PLANTILLA_PERSONAL = new Set(['coordinador_pedagogico', 'jefe_taller']);
+
 @Injectable()
 export class PrismaCronogramaRepository implements CronogramaRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -113,31 +116,55 @@ export class PrismaCronogramaRepository implements CronogramaRepository {
     tipoMonitoreo: TipoMonitoreo,
     anio: number,
     monitorId: string,
+    institucionId: string,
   ): Promise<string | null> {
     // Cada actor monitorea con la suya: el especialista de la UGEL usa la del
-    // Jefe de Gestión, y dentro de la I.E. el Director, el Coordinador y el
-    // Jefe de Taller tienen cada uno la propia. Sin acotar por autor, con las
-    // cuatro conviviendo se tomaba cualquiera.
+    // Jefe de Gestion; en la I.E. el Director (y el Subdirector, con la del
+    // Director) usa la de SU institucion, y el Coordinador y el Jefe de Taller
+    // la propia de esa persona. Sin acotar por institucion ni por persona, con
+    // varias II.EE. la visita de una tomaba la plantilla de otra.
     const monitor = await this.prisma.especialista.findUnique({
       where: { id: monitorId },
       select: {
-        persona: { select: { usuario: { select: { rol: { select: { codigo: true } } } } } },
+        persona: {
+          select: { usuario: { select: { id: true, rol: { select: { codigo: true } } } } },
+        },
       },
     });
 
-    const rol = monitor?.persona?.usuario?.rol?.codigo;
-    const autor = AUTOR_DE_PLANTILLA_POR_ROL[rol ?? ''] ?? 'jefe_gestion';
+    const usuario = monitor?.persona?.usuario;
+    const rol = usuario?.rol?.codigo ?? '';
+    const autor = AUTOR_DE_PLANTILLA_POR_ROL[rol];
 
-    const plantilla = await this.prisma.plantillaMonitoreo.findFirst({
+    const donde: Prisma.PlantillaMonitoreoWhereInput = {
+      anioAcademico: anio,
+      tipoMonitoreo,
+      estado: 'Vigente',
+      deleted: false,
+      rolAutorAlCrear: autor ?? 'jefe_gestion',
+    };
+    if (autor) {
+      donde.institucionId = institucionId;
+      if (PLANTILLA_PERSONAL.has(rol)) donde.autorId = usuario?.id ?? '';
+    }
+
+    const propia = await this.prisma.plantillaMonitoreo.findFirst({ where: donde });
+    if (propia || !autor) return propia?.id ?? null;
+
+    // La ficha deja aplicar siempre las oficiales de la UGEL: programar no puede
+    // ser más estricto. Sin plantilla propia se usa la vigente de la UGEL, que
+    // no pertenece a ninguna I.E. y por eso tampoco se cruza con otra.
+    const deLaUgel = await this.prisma.plantillaMonitoreo.findFirst({
       where: {
         anioAcademico: anio,
         tipoMonitoreo,
         estado: 'Vigente',
         deleted: false,
-        rolAutorAlCrear: autor,
+        rolAutorAlCrear: 'jefe_gestion',
+        institucionId: null,
       },
     });
-    return plantilla?.id ?? null;
+    return deLaUgel?.id ?? null;
   }
 
   async validateEntidadesActivas(

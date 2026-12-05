@@ -2,15 +2,12 @@ import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ErrorDeApi } from '@shared/config/api';
+import { toFichaError } from './use-ficha-monitoreo';
 import { useFichaPersistence } from './use-ficha-persistence';
 import { huellaDeFicha, huellaDelServidor } from '../lib/huella-ficha';
 import { fichaAEstadoFormulario } from '../lib/ficha-estado';
-import { guardarBorradorFicha } from '../lib/ficha-envio';
 
-vi.mock('../lib/ficha-envio', () => ({
-  guardarBorradorFicha: vi.fn(),
-  finalizarFichaCompleta: vi.fn(),
-}));
 vi.mock('@features/offline/outbox', () => ({ encolar: vi.fn() }));
 
 /**
@@ -28,6 +25,15 @@ vi.mock('@features/offline/outbox', () => ({ encolar: vi.fn() }));
  */
 
 const findByVisita = vi.fn();
+const guardarBorradorFicha = vi.fn();
+const finalizarFichaCompleta = vi.fn();
+
+vi.mock('../lib/ficha-envio', () => ({
+  guardarBorradorFicha: (p: unknown) => guardarBorradorFicha(p) as unknown,
+  finalizarFichaCompleta: (p: unknown) => finalizarFichaCompleta(p) as unknown,
+}));
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 const findByVisitaYPlantilla = vi.fn();
 
 vi.mock('@/features/monitoreos/api/fichas.api', () => ({
@@ -129,6 +135,84 @@ describe('prepararFichaLlena — con ficha en el backend', () => {
     await expect(preparar('v-1')).resolves.toBe('cargada');
     expect(findByVisita).not.toHaveBeenCalled();
     expect(localStorage.getItem(CLAVE('v-1'))).toContain('Lo que venía escribiendo');
+  });
+});
+
+describe('plantilla versionada (409 PLANTILLA_VERSIONADA)', () => {
+  const errorVersionado = () =>
+    new ErrorDeApi('La plantilla cambió', 409, {
+      code: 'PLANTILLA_VERSIONADA',
+      plantillaVigenteId: 'pl-2',
+      plantillaVigenteNombre: 'Plantilla 2026 v2',
+    });
+
+  const montar = () => {
+    const onPlantillaVersionada = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useFichaPersistence({
+          plantillaId: 'pl-1',
+          onPersistido: () => {},
+          onPlantillaVersionada,
+        }),
+      { wrapper: envoltorio },
+    );
+    return { result, onPlantillaVersionada };
+  };
+
+  it('al guardar borrador abre la migración con la plantilla vigente', async () => {
+    guardarBorradorFicha.mockRejectedValue(errorVersionado());
+    const { result, onPlantillaVersionada } = montar();
+
+    await result.current.guardarBorrador('v-1', {} as never);
+
+    expect(onPlantillaVersionada).toHaveBeenCalledWith({
+      visitId: 'v-1',
+      plantillaVigenteId: 'pl-2',
+      plantillaVigenteNombre: 'Plantilla 2026 v2',
+    });
+  });
+
+  it('al finalizar abre la migración', async () => {
+    finalizarFichaCompleta.mockRejectedValue(errorVersionado());
+    const { result, onPlantillaVersionada } = montar();
+
+    await result.current.finalizar('v-1', {} as never);
+
+    expect(onPlantillaVersionada).toHaveBeenCalledTimes(1);
+  });
+
+  it('otro 409 no abre la migración', async () => {
+    finalizarFichaCompleta.mockRejectedValue(new ErrorDeApi('Conflicto', 409, { code: 'OTRO' }));
+    const { result, onPlantillaVersionada } = montar();
+
+    await result.current.finalizar('v-1', {} as never);
+
+    expect(onPlantillaVersionada).not.toHaveBeenCalled();
+  });
+});
+
+describe('toFichaError', () => {
+  it('lee estado y cuerpo de ErrorDeApi', () => {
+    const e = toFichaError(
+      new ErrorDeApi('x', 409, {
+        code: 'PLANTILLA_VERSIONADA',
+        plantillaVigenteId: 'pl-2',
+        plantillaVigenteNombre: 'N',
+      }),
+    );
+
+    expect(e.status).toBe(409);
+    expect(e.code).toBe('PLANTILLA_VERSIONADA');
+    expect(e.plantillaVigenteId).toBe('pl-2');
+    expect(e.plantillaVigenteNombre).toBe('N');
+  });
+
+  it('un error sin cuerpo no rompe', () => {
+    const e = toFichaError(new Error('sin red'));
+
+    expect(e.status).toBeUndefined();
+    expect(e.code).toBeUndefined();
   });
 });
 

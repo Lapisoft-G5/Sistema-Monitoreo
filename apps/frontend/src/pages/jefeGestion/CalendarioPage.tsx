@@ -85,10 +85,6 @@ export const CalendarioPage = () => {
   const filtros = useFiltrosCalendario(esDirector ? 'director' : 'ugel');
   const { valores: filtro } = filtros;
 
-  // La bandeja de un director sólo tiene sentido en Secundaria: es donde
-  // existen los cargos que solicitan reprogramaciones.
-  const mostrarBandeja = !esDirector || user?.institucionNivel === 'Secundaria';
-
   // Regla única de visibilidad, compartida con CronogramaPage. Incluye la de
   // los monitores de campo, que antes esta página repetía por su cuenta
   // comparando `visit.especialista` con «nombres apellidos» del usuario.
@@ -176,15 +172,15 @@ export const CalendarioPage = () => {
           icono={<Calendar className="h-4 w-4" />}
           titulo="Calendario de Monitoreos"
         />
-        {mostrarBandeja && (
-          <Pestana
-            activa={pestana === 'SOLICITUDES'}
-            onClick={() => setPestana('SOLICITUDES')}
-            icono={<RefreshCw className="h-4 w-4" />}
-            titulo="Bandeja de Reprogramaciones"
-            insignia={pendientes}
-          />
-        )}
+        {/* En todos los niveles: el subdirector solicita (y el director resuelve)
+            reprogramaciones también en Inicial y Primaria. */}
+        <Pestana
+          activa={pestana === 'SOLICITUDES'}
+          onClick={() => setPestana('SOLICITUDES')}
+          icono={<RefreshCw className="h-4 w-4" />}
+          titulo="Bandeja de Reprogramaciones"
+          insignia={pendientes}
+        />
       </div>
 
       {pestana === 'CALENDARIO' ? (

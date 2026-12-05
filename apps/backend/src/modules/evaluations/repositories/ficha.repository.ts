@@ -77,6 +77,8 @@ export interface PlantillaBasic {
   institucionId: string | null;
   /** Quien la creó. Decide quién puede aplicarla si es de una institución. */
   autorId: string;
+  /** Rol con el que se creó. Distingue la plantilla de la I.E. de las personales. */
+  rolAutorAlCrear: string;
 }
 
 export abstract class FichaRepository {
@@ -113,7 +115,16 @@ export abstract class FichaRepository {
   ): Promise<IFichaMonitoreo>;
   abstract plantillaEstaHistorica(plantillaId: string): Promise<boolean>;
 
-  abstract findPlantillaVigente(tipo: string, anio: number): Promise<PlantillaBasic | null>;
+  /**
+   * La plantilla vigente de (tipo, año). Sin `duenio` es la del catálogo de la
+   * UGEL; con `duenio` de institución, la de esa persona en esa I.E. (la
+   * sucesora de una plantilla propia que pasó a Histórico).
+   */
+  abstract findPlantillaVigente(
+    tipo: string,
+    anio: number,
+    duenio?: { institucionId: string | null; autorId: string; rolAutorAlCrear?: string },
+  ): Promise<PlantillaBasic | null>;
   abstract findCronogramaBasicById(id: string): Promise<CronogramaBasic | null>;
   abstract findCursoBasicById(id: string): Promise<{ id: string } | null>;
   abstract findDocenteCursoByDocenteId(docenteId: string): Promise<{ cursoId: string } | null>;

@@ -295,14 +295,26 @@ export class PrismaFichaRepository implements FichaRepository {
    * respaldo podía ser la ficha propia de una institución cualquiera, aplicada
    * a un docente de otra.
    */
-  async findPlantillaVigente(tipo: string, anio: number): Promise<PlantillaBasic | null> {
+  async findPlantillaVigente(
+    tipo: string,
+    anio: number,
+    duenio?: { institucionId: string | null; autorId: string; rolAutorAlCrear?: string },
+  ): Promise<PlantillaBasic | null> {
+    // Una plantilla propia versionada se releva por la de su mismo dueño: caer
+    // al catálogo de la UGEL migraría las respuestas a un instrumento ajeno.
+    // La de la I.E. (director_ie) es del cargo: la versiona cualquier director, así
+    // que se busca sin autor. Las personales siguen por su autor.
+    const deInstitucion = duenio?.institucionId != null;
+    const porAutor = deInstitucion && duenio.rolAutorAlCrear !== 'director_ie';
     const p = await this.prisma.plantillaMonitoreo.findFirst({
       where: {
         tipoMonitoreo: tipo,
         anioAcademico: anio,
         estado: 'Vigente',
         deleted: false,
-        institucionId: null,
+        institucionId: deInstitucion ? duenio.institucionId : null,
+        ...(deInstitucion && !porAutor ? { rolAutorAlCrear: 'director_ie' } : {}),
+        ...(porAutor ? { autorId: duenio.autorId } : {}),
       },
       select: {
         id: true,
@@ -312,6 +324,7 @@ export class PrismaFichaRepository implements FichaRepository {
         descripcion: true,
         institucionId: true,
         autorId: true,
+        rolAutorAlCrear: true,
       },
     });
     return p;
@@ -391,6 +404,7 @@ export class PrismaFichaRepository implements FichaRepository {
         descripcion: true,
         institucionId: true,
         autorId: true,
+        rolAutorAlCrear: true,
       },
     });
     return p;

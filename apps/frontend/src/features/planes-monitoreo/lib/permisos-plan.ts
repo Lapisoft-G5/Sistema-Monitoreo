@@ -33,11 +33,18 @@ export interface UsuarioDePlanes {
   role: string;
 }
 
+const PERSONAL_DE_IE: readonly RoleCode[] = [
+  RoleCode.DIRECTOR_INSTITUCION,
+  RoleCode.SUBDIRECTOR,
+  RoleCode.COORDINADOR_PEDAGOGICO,
+  RoleCode.JEFE_TALLER,
+];
+
 /**
  * ¿Puede desactivar, reactivar o eliminar este plan?
  *
  * Réplica de las restricciones del servidor: el jefe de gestión no toca los
- * planes de las II.EE., y el director de institución no toca los de la UGEL.
+ * planes de las II.EE., y el personal de I.E. no toca los de la UGEL.
  * El resto de los roles con `monitoreo:execute` puede con ambos.
  */
 export function puedeGestionarPlan(
@@ -47,7 +54,9 @@ export function puedeGestionarPlan(
   if (!usuario) return false;
 
   if (usuario.role === RoleCode.JEFE_GESTION) return plan.tipoEntidad !== 'IE';
-  if (usuario.role === RoleCode.DIRECTOR_INSTITUCION) return plan.tipoEntidad === 'IE';
+  // El personal de I.E. (director, subdirector, coordinador y jefe de taller)
+  // gestiona los planes de su institución y ninguno de la UGEL.
+  if (PERSONAL_DE_IE.includes(usuario.role as RoleCode)) return plan.tipoEntidad === 'IE';
 
   return true;
 }

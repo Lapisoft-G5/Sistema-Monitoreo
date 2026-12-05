@@ -125,7 +125,22 @@ export function guardVisibilidad(plantilla: IPlantilla, session?: SessionUser): 
   }
 }
 
+/**
+ * El subdirector no tiene plantillas propias: monitorea con la del director de
+ * su institución. Si pudiera crear o clonar, su copia quedaría sellada
+ * `director_ie` y al activarla archivaría la vigente del director; si pudiera
+ * editarla o archivarla, tocaría la del director directamente.
+ */
+export function asegurarNoEsSubdirector(session: SessionUser): void {
+  if (session.role === RoleCode.SUBDIRECTOR) {
+    throw new ForbiddenException(
+      'El Subdirector no gestiona plantillas: monitorea con la plantilla del Director de su institución.',
+    );
+  }
+}
+
 export function guardModificacion(plantilla: IPlantilla, session: SessionUser): void {
+  asegurarNoEsSubdirector(session);
   if (isSchoolStaff(session) && plantilla.rolAutorAlCrear === 'jefe_gestion') {
     throw new ForbiddenException(
       'Los Directores e integrantes de la IE no pueden modificar plantillas UGEL.',

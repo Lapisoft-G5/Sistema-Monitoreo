@@ -90,6 +90,11 @@ export interface ContextoAplicables extends ContextoSeleccion {
    * de su propio año.
    */
   anioVisita: number;
+  /**
+   * El usuario es Subdirector. No tiene plantillas propias: monitorea con la del
+   * Director de SU institución (espejo de `plantilla-aplicable.guard.ts`).
+   */
+  esSubdirector?: boolean;
 }
 
 /**
@@ -123,11 +128,11 @@ export function plantillasAplicables<T extends PlantillaAplicable>(
   const enAmbito = (p: T): boolean => {
     if (esDeLaUgel(p)) return true;
 
-    return (
-      contexto.esInstitucion &&
-      p.ieId === contexto.institucionUsuarioId &&
-      p.creadoPorId === contexto.usuarioId
-    );
+    if (!contexto.esInstitucion || p.ieId !== contexto.institucionUsuarioId) return false;
+    if (p.creadoPorId === contexto.usuarioId) return true;
+
+    // Nunca la del coordinador o del jefe de taller: sólo la del director.
+    return !!contexto.esSubdirector && p.creadoPorRole === 'director_ie';
   };
 
   return plantillas

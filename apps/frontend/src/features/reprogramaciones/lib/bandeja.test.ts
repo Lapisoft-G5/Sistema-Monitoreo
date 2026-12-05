@@ -190,6 +190,18 @@ describe('solicitudesVisibles — quien decide', () => {
     expect(solicitudesVisibles(bandeja, actor)).toEqual([]);
   });
 
+  it('al director le llegan las solicitudes de su subdirector en Primaria', () => {
+    const actor = usuario({ role: RoleCode.DIRECTOR_INSTITUCION, institucion: 'ie-1' });
+    const bandeja = [
+      solicitud({
+        solicitanteRolAlCrear: RoleCode.SUBDIRECTOR,
+        visit: visita({ institucionId: 'ie-1', nivel: 'Primaria' }),
+      }),
+    ];
+
+    expect(solicitudesVisibles(bandeja, actor)).toHaveLength(1);
+  });
+
   it('un rol sin competencia sobre reprogramaciones no ve ninguna', () => {
     expect(solicitudesVisibles([solicitud()], usuario({ role: RoleCode.DOCENTE }))).toEqual([]);
   });

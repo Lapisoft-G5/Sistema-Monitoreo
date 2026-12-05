@@ -69,6 +69,8 @@ export const DocentesTableWidget = ({
   const { can } = useCan();
   const { user } = useUser();
   const tieneCapacidad = can(Capability.PERSONAL_RESTABLECER_CONTRASENA);
+  // Editar, finalizar, reactivar y asignar exigen `docentes:write` (el subdirector solo lee).
+  const puedeEscribir = can(Capability.DOCENTES_WRITE);
 
   const [aDesactivar, setADesactivar] = useState<Docente | null>(null);
   const [aReactivar, setAReactivar] = useState<Docente | null>(null);
@@ -208,7 +210,7 @@ export const DocentesTableWidget = ({
       >
         {pagination.pageItems.map((docente) => {
           const finalizado = cargoFinalizado(docente, targetCargo);
-          const editable = docente.activo && !finalizado;
+          const editable = puedeEscribir && docente.activo && !finalizado;
 
           return (
             <FilaDeDocente
@@ -224,7 +226,9 @@ export const DocentesTableWidget = ({
                     }
                   : undefined,
                 onReactivar:
-                  !esDesignacion && !docente.activo ? () => setAReactivar(docente) : undefined,
+                  puedeEscribir && !esDesignacion && !docente.activo
+                    ? () => setAReactivar(docente)
+                    : undefined,
                 onFinalizar: editable
                   ? () => (esDesignacion ? setAFinalizar(docente) : setADesactivar(docente))
                   : undefined,

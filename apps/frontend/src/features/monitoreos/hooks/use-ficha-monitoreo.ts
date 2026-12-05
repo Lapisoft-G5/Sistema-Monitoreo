@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fichasApi, type CreateFichaInput } from '../api/fichas.api.js';
 import type { IFichaMonitoreo } from '@sistema-monitoreo/shared-contracts';
+import { ErrorDeApi } from '@shared/config/api';
 
 /**
  * Codigos de error que el backend puede devolver cuando la ficha
@@ -22,15 +23,19 @@ export interface FichaApiError extends Error {
 }
 
 function toFichaError(err: unknown): FichaApiError {
-  const anyErr = err as {
-    response?: { data?: { code?: string; plantillaVigenteId?: string; plantillaVigenteNombre?: string }; status?: number };
-    message?: string;
-  };
-  const e: FichaApiError = new Error(anyErr?.message ?? 'Ficha error') as FichaApiError;
-  e.status = anyErr?.response?.status;
-  e.code = (anyErr?.response?.data?.code as FichaErrorCode | undefined) ?? undefined;
-  e.plantillaVigenteId = anyErr?.response?.data?.plantillaVigenteId;
-  e.plantillaVigenteNombre = anyErr?.response?.data?.plantillaVigenteNombre;
+  // El cliente (`request`) lanza `ErrorDeApi`: estado HTTP y cuerpo JSON.
+  const api = err instanceof ErrorDeApi ? err : null;
+  const cuerpo = api?.cuerpo as
+    | { code?: string; plantillaVigenteId?: string; plantillaVigenteNombre?: string }
+    | null
+    | undefined;
+  const e: FichaApiError = new Error(
+    err instanceof Error ? err.message : 'Ficha error',
+  ) as FichaApiError;
+  e.status = api?.estado;
+  e.code = (cuerpo?.code as FichaErrorCode | undefined) ?? undefined;
+  e.plantillaVigenteId = cuerpo?.plantillaVigenteId;
+  e.plantillaVigenteNombre = cuerpo?.plantillaVigenteNombre;
   return e;
 }
 

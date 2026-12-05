@@ -60,6 +60,8 @@ export const DirectoresTableWidget = ({
   const { can } = useCan();
   const { user } = useUser();
   const tieneCapacidadRestablecer = can(Capability.PERSONAL_RESTABLECER_CONTRASENA);
+  // Editar, cesar y reactivar exigen `docentes:write` (el subdirector solo lee).
+  const puedeEscribir = can(Capability.DOCENTES_WRITE);
 
   const [finalizing, setFinalizing] = useState<Docente | null>(null);
   const [restoring, setRestoring] = useState<Docente | null>(null);
@@ -190,9 +192,13 @@ export const DirectoresTableWidget = ({
             <TableCell className="text-right pr-5">
                 <FastActions
                   onView={() => onView(dir)}
-                  onEdit={dir.activo && onEdit ? () => onEdit(dir) : undefined}
-                  onFinalize={designacionVigente(dir, targetCargo) ? () => setFinalizing(dir) : undefined}
-                  onRestore={!dir.activo ? () => setRestoring(dir) : undefined}
+                  onEdit={puedeEscribir && dir.activo && onEdit ? () => onEdit(dir) : undefined}
+                  onFinalize={
+                    puedeEscribir && designacionVigente(dir, targetCargo)
+                      ? () => setFinalizing(dir)
+                      : undefined
+                  }
+                  onRestore={puedeEscribir && !dir.activo ? () => setRestoring(dir) : undefined}
                   onResetPassword={
                     tieneCapacidadRestablecer && dir.activo && dir.id !== user?.docenteId
                       ? () => setARestablecer(dir)

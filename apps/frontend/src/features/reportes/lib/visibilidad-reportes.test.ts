@@ -3,6 +3,7 @@ import { RoleCode } from '@sistema-monitoreo/shared-contracts';
 import {
   reportesPropios,
   reportesVisibles,
+  tieneVistaDeEvaluado,
   veSoloLoQueMonitoreo,
   type ReporteVisible,
   type UsuarioDeReportes,
@@ -203,5 +204,19 @@ describe('veSoloLoQueMonitoreo', () => {
 
   it('sin usuario no se le limita', () => {
     expect(veSoloLoQueMonitoreo(null)).toBe(false);
+  });
+});
+
+describe('tieneVistaDeEvaluado', () => {
+  it('es verdadera para el docente y para quien tiene registro de docente', () => {
+    expect(tieneVistaDeEvaluado(usuario({ role: RoleCode.DOCENTE }))).toBe(true);
+    expect(
+      tieneVistaDeEvaluado(usuario({ role: RoleCode.DIRECTOR_INSTITUCION, docenteId: 'd-1' })),
+    ).toBe(true);
+  });
+
+  it('es falsa sin registro de docente ni sesión', () => {
+    expect(tieneVistaDeEvaluado(usuario({ role: RoleCode.ESPECIALISTA }))).toBe(false);
+    expect(tieneVistaDeEvaluado(undefined)).toBe(false);
   });
 });

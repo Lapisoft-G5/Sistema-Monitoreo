@@ -199,9 +199,9 @@ export async function crearVisita(
   );
   if (!plantillaId) {
     throw new BadRequestException(
-      `El monitor asignado no tiene una Plantilla de Monitoreo vigente para ${dto.tipoMonitoreo} ` +
-        `del año ${anio}. Cada actor monitorea con la suya: debe registrarla o clonar la del ` +
-        'Director antes de que se le programen visitas.',
+      `No hay una Plantilla de Monitoreo vigente para ${dto.tipoMonitoreo} del año ${anio}, ` +
+        'ni propia del monitor ni oficial de la UGEL. El Jefe de Gestión debe registrar y activar ' +
+        'la plantilla oficial antes de que se programen visitas.',
     );
   }
 

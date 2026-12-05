@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
+import { RoleCode } from '@sistema-monitoreo/shared-contracts';
 import type { Cronograma } from '@entities/model-cronogramas';
 import {
   type Plantilla,
@@ -91,6 +92,7 @@ export const LlenarFichaPage = () => {
         institucionUsuarioId: user.institucion,
         esInstitucion: isInstitution,
         esMonitorCampo: isMonitorCampo,
+        esSubdirector: user.role === RoleCode.SUBDIRECTOR,
         anioVisita: new Date(visit.fechaHora).getFullYear(),
       });
       return (

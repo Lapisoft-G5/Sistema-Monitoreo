@@ -20,13 +20,13 @@ const montar = (rol: string, usuarioId = 'u-monitor', encontrada: unknown = { id
     },
   };
   const repo = new PrismaCronogramaRepository(prisma as unknown as PrismaService);
-  const whereUsado = () => {
-    const llamada = prisma.plantillaMonitoreo.findFirst.mock.calls[0][0] as {
+  const whereUsado = (n = 0) => {
+    const llamada = prisma.plantillaMonitoreo.findFirst.mock.calls[n][0] as {
       where: Record<string, unknown>;
     };
     return llamada.where;
   };
-  return { repo, whereUsado };
+  return { repo, whereUsado, prisma };
 };
 
 describe('PrismaCronogramaRepository.findPlantillaVigentePara', () => {
@@ -87,5 +87,81 @@ describe('PrismaCronogramaRepository.findPlantillaVigentePara', () => {
     const { repo } = montar('director_institucion', 'u', null);
 
     expect(await repo.findPlantillaVigentePara('DOCENTE', 2026, 'm-1', 'ie-A')).toBeNull();
+  });
+
+  describe('sin plantilla propia cae a la oficial de la UGEL', () => {
+    const montarConFallback = (rol: string, propia: unknown, ugel: unknown) => {
+      const m = montar(rol, 'u-persona', null);
+      m.prisma.plantillaMonitoreo.findFirst
+        .mockResolvedValueOnce(propia)
+        .mockResolvedValueOnce(ugel);
+      return m;
+    };
+
+    it('una I.E. sin plantilla propia usa la de la UGEL', async () => {
+      const { repo, whereUsado } = montarConFallback('director_institucion', null, {
+        id: 'p-ugel',
+      });
+
+      expect(await repo.findPlantillaVigentePara('DOCENTE', 2026, 'm-1', 'ie-A')).toBe('p-ugel');
+
+      expect(whereUsado(0)).toMatchObject({
+        rolAutorAlCrear: 'director_ie',
+        institucionId: 'ie-A',
+      });
+      expect(whereUsado(1)).toMatchObject({
+        rolAutorAlCrear: 'jefe_gestion',
+        institucionId: null,
+        anioAcademico: 2026,
+        tipoMonitoreo: 'DOCENTE',
+      });
+    });
+
+    it('una I.E. con plantilla propia usa la suya y no consulta la UGEL', async () => {
+      const { repo, prisma } = montarConFallback(
+        'director_institucion',
+        { id: 'p-propia' },
+        {
+          id: 'p-ugel',
+        },
+      );
+
+      expect(await repo.findPlantillaVigentePara('DOCENTE', 2026, 'm-1', 'ie-A')).toBe('p-propia');
+      expect(prisma.plantillaMonitoreo.findFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('la propia de otra I.E. no se cruza: se consulta siempre con la institución de la visita', async () => {
+      const { repo, whereUsado } = montarConFallback('director_institucion', null, {
+        id: 'p-ugel',
+      });
+
+      await repo.findPlantillaVigentePara('DOCENTE', 2026, 'm-1', 'ie-B');
+
+      expect(whereUsado(0).institucionId).toBe('ie-B');
+    });
+
+    it('el coordinador con plantilla propia usa la suya', async () => {
+      const { repo, whereUsado, prisma } = montarConFallback(
+        'coordinador_pedagogico',
+        { id: 'p-coord' },
+        { id: 'p-ugel' },
+      );
+
+      expect(await repo.findPlantillaVigentePara('DOCENTE', 2026, 'm-1', 'ie-A')).toBe('p-coord');
+      expect(whereUsado(0)).toMatchObject({ autorId: 'u-persona' });
+      expect(prisma.plantillaMonitoreo.findFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('el coordinador sin propia usa la de la UGEL', async () => {
+      const { repo } = montarConFallback('coordinador_pedagogico', null, { id: 'p-ugel' });
+
+      expect(await repo.findPlantillaVigentePara('DOCENTE', 2026, 'm-1', 'ie-A')).toBe('p-ugel');
+    });
+
+    it('devuelve null si no hay ni propia ni de la UGEL', async () => {
+      const { repo } = montarConFallback('director_institucion', null, null);
+
+      expect(await repo.findPlantillaVigentePara('DOCENTE', 2026, 'm-1', 'ie-A')).toBeNull();
+    });
   });
 });

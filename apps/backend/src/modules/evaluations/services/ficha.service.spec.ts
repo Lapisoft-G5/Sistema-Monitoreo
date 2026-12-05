@@ -145,6 +145,7 @@ describe('FichaService - ILA-0046 409 PLANTILLA_VERSIONADA', () => {
         descripcion: null,
         institucionId: 'ie-1',
         autorId: 'user-coord',
+        rolAutorAlCrear: 'coordinador_pedagogico',
       });
       (repo.findPlantillaVigente as jest.Mock<any>).mockResolvedValue({
         id: 'plantilla-ie-v2',
@@ -162,6 +163,7 @@ describe('FichaService - ILA-0046 409 PLANTILLA_VERSIONADA', () => {
       expect(repo.findPlantillaVigente).toHaveBeenCalledWith('DOCENTE', 2026, {
         institucionId: 'ie-1',
         autorId: 'user-coord',
+        rolAutorAlCrear: 'coordinador_pedagogico',
       });
     });
 

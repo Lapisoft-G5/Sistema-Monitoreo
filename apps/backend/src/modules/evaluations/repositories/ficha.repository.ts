@@ -77,6 +77,8 @@ export interface PlantillaBasic {
   institucionId: string | null;
   /** Quien la creó. Decide quién puede aplicarla si es de una institución. */
   autorId: string;
+  /** Rol con el que se creó. Distingue la plantilla de la I.E. de las personales. */
+  rolAutorAlCrear: string;
 }
 
 export abstract class FichaRepository {
@@ -121,7 +123,7 @@ export abstract class FichaRepository {
   abstract findPlantillaVigente(
     tipo: string,
     anio: number,
-    duenio?: { institucionId: string | null; autorId: string },
+    duenio?: { institucionId: string | null; autorId: string; rolAutorAlCrear?: string },
   ): Promise<PlantillaBasic | null>;
   abstract findCronogramaBasicById(id: string): Promise<CronogramaBasic | null>;
   abstract findCursoBasicById(id: string): Promise<{ id: string } | null>;

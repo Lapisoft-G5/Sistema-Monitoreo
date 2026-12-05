@@ -54,6 +54,10 @@ export function puedeGestionar(
 ): boolean {
   if (!usuario) return false;
 
+  // El subdirector no gestiona plantillas (espejo de `guardModificacion` del
+  // backend): ve las del director para aplicarlas, pero los botones darían 403.
+  if (usuario.role === RoleCode.SUBDIRECTOR) return false;
+
   if (!alcance.isInstitution) return esDeUgel(plantilla);
 
   const esDelDirectorDeSuIE =

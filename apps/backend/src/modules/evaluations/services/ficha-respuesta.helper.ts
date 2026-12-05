@@ -17,6 +17,7 @@ async function ensurePlantillaVigente(
     ? await repository.findPlantillaVigente(plantilla.tipoMonitoreo, plantilla.anioAcademico, {
         institucionId: plantilla.institucionId ?? null,
         autorId: plantilla.autorId,
+        rolAutorAlCrear: plantilla.rolAutorAlCrear,
       })
     : null;
 

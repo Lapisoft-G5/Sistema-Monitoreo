@@ -67,6 +67,15 @@ describe('puedeGestionar — desde una institución', () => {
     expect(puedeGestionar(propia, usuario({ institucion: 'ie-1' }), desdeIE)).toBe(true);
   });
 
+  it('el subdirector no gestiona nada, ni siquiera lo que clonó antes', () => {
+    const subdirector = usuario({ id: 'u1', role: RoleCode.SUBDIRECTOR, institucion: 'ie-1' });
+    const clonada = plantilla({ creadoPorRole: 'director_ie', creadoPorId: 'u1', ieId: 'ie-1' });
+    const delDirector = plantilla({ creadoPorRole: 'director_ie', creadoPorId: 'u9', ieId: 'ie-1' });
+
+    expect(puedeGestionar(clonada, subdirector, desdeIE)).toBe(false);
+    expect(puedeGestionar(delDirector, subdirector, directorEnIE)).toBe(false);
+  });
+
   it('no gestiona la que creó otra persona', () => {
     const ajena = plantilla({ creadoPorRole: 'director_ie', creadoPorId: 'u9', ieId: 'ie-1' });
 

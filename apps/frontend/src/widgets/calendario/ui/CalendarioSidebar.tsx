@@ -19,7 +19,7 @@ import {
 } from '@/features/reprogramaciones';
 import { useQuery } from '@tanstack/react-query';
 import { fichasApi } from '@/features/monitoreos/api/fichas.api';
-import type { IFichaMonitoreo } from '@sistema-monitoreo/shared-contracts';
+import { RoleCode, type IFichaMonitoreo } from '@sistema-monitoreo/shared-contracts';
 import { SelectorVisitasDelDia } from './sidebar/SelectorVisitasDelDia';
 import { DetalleVisita } from './sidebar/DetalleVisita';
 import { AccionesVisita } from './sidebar/AccionesVisita';
@@ -127,6 +127,7 @@ export const CalendarioSidebar = ({
       institucionUsuarioId: user.institucion,
       esInstitucion: isInstitution,
       esMonitorCampo: isMonitorCampo,
+      esSubdirector: user.role === RoleCode.SUBDIRECTOR,
       // El año de la VISITA, no el del calendario: una visita de 2026 que se
       // completa en 2027 se evalúa con el instrumento de 2026.
       anioVisita: new Date(selectedVisit.fechaHora).getFullYear(),

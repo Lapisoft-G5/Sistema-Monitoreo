@@ -148,8 +148,23 @@ export class PrismaCronogramaRepository implements CronogramaRepository {
       if (PLANTILLA_PERSONAL.has(rol)) donde.autorId = usuario?.id ?? '';
     }
 
-    const plantilla = await this.prisma.plantillaMonitoreo.findFirst({ where: donde });
-    return plantilla?.id ?? null;
+    const propia = await this.prisma.plantillaMonitoreo.findFirst({ where: donde });
+    if (propia || !autor) return propia?.id ?? null;
+
+    // La ficha deja aplicar siempre las oficiales de la UGEL: programar no puede
+    // ser más estricto. Sin plantilla propia se usa la vigente de la UGEL, que
+    // no pertenece a ninguna I.E. y por eso tampoco se cruza con otra.
+    const deLaUgel = await this.prisma.plantillaMonitoreo.findFirst({
+      where: {
+        anioAcademico: anio,
+        tipoMonitoreo,
+        estado: 'Vigente',
+        deleted: false,
+        rolAutorAlCrear: 'jefe_gestion',
+        institucionId: null,
+      },
+    });
+    return deLaUgel?.id ?? null;
   }
 
   async validateEntidadesActivas(

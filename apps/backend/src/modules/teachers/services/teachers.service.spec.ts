@@ -456,4 +456,82 @@ describe('TeachersService', () => {
       expect(updateDocenteEstadoMock).toHaveBeenCalledWith('docente-uuid', 'Inactivo');
     });
   });
+
+  describe('Responsable de Nivel (jefe_area) gestiona personal directivo', () => {
+    const jefeArea: CurrentUser = {
+      sub: 'jefe-uuid',
+      role: RoleCode.JEFE_AREA,
+      permissions: ['docentes:read', 'docentes:write'],
+      especialista_nivel: 'Secundaria',
+    };
+    const dto: CreateDocenteDto = {
+      dni: '12345678',
+      nombres: 'Ana',
+      apellidos: 'Quispe',
+      correo: 'ana@example.com',
+      institucionId: 'inst-uuid',
+      gradoAcademico: 'Licenciado',
+      nivelEducativo: 'Secundaria',
+      cursoAsignado: 'Matemáticas',
+      cargoId: 'cargo-uuid',
+    };
+    const MSG =
+      'El Responsable de Nivel solo puede registrar directores, subdirectores y coordinadores pedagógicos.';
+
+    beforeEach(() => {
+      findInstitucionByIdMock.mockResolvedValue({ id: 'inst-uuid' });
+      createDocenteWithTransactionMock.mockResolvedValue({ id: 'nuevo' });
+    });
+
+    it('permite registrar un subdirector', async () => {
+      findCargoByIdMock.mockResolvedValue({ id: 'cargo-uuid', nombre: 'Subdirector' });
+      await expect(service.createDocente(dto, jefeArea)).resolves.toEqual({ id: 'nuevo' });
+    });
+
+    it.each(['Jefe de Taller', 'Docente de Aula'])('rechaza registrar %s', async (nombre) => {
+      findCargoByIdMock.mockResolvedValue({ id: 'cargo-uuid', nombre });
+      await expect(
+        service.createDocente({ ...dto, condicionLaboral: 'Nombrado' }, jefeArea),
+      ).rejects.toThrow(new ForbiddenException(MSG));
+    });
+
+    it('permite gestionar (actualizar) a un subdirector existente', async () => {
+      findDocenteByIdMock.mockResolvedValue({
+        id: 'd1',
+        personaId: 'p1',
+        institucionId: 'inst-uuid',
+        docenteCargos: [{ cargoId: 'sub-uuid', fechaFin: null, esPrincipal: true }],
+      });
+      findCargoByIdMock.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'sub-uuid' ? { id, nombre: 'Subdirector' } : { id, nombre: 'Subdirector' },
+        ),
+      );
+      updateDocenteWithTransactionMock.mockResolvedValue({ id: 'd1' });
+      await expect(
+        service.updateDocente('d1', { ...dto, correo: undefined }, jefeArea),
+      ).resolves.toBeDefined();
+    });
+
+    it('rechaza gestionar a un docente de aula existente', async () => {
+      findDocenteByIdMock.mockResolvedValue({
+        id: 'd2',
+        personaId: 'p2',
+        institucionId: 'inst-uuid',
+        docenteCargos: [{ cargoId: 'aula-uuid', fechaFin: null, esPrincipal: true }],
+      });
+      findCargoByIdMock.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'aula-uuid' ? { id, nombre: 'Docente de Aula' } : { id, nombre: 'Subdirector' },
+        ),
+      );
+      await expect(
+        service.updateDocente('d2', { ...dto, correo: undefined }, jefeArea),
+      ).rejects.toThrow(
+        new ForbiddenException(
+          'El Responsable de Nivel solo puede gestionar directores, subdirectores y coordinadores pedagógicos.',
+        ),
+      );
+    });
+  });
 });

@@ -117,6 +117,22 @@ describe('ReportesGrid: abrir la ficha como docente evaluado', () => {
     expect(String(navigate.mock.calls[0]?.[0])).toContain('plantillaId=pl-1');
   });
 
+  it('navega por la VISITA (cronogramaId), no por el id de la ficha', async () => {
+    findById.mockResolvedValue({ id: 'ficha-1', cronogramaId: 'visita-9', plantillaId: 'pl-1' });
+    plantillaEstado = {
+      data: { id: 'pl-1', tipoMonitoreo: 'DOCENTE' },
+      isLoading: false,
+      isError: false,
+    };
+    montar();
+    await userEvent.click(screen.getByText('Ver Ficha'));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    const [ruta, opciones] = navigate.mock.calls[0] as [string, { state: { visit: { id: string } } }];
+    expect(ruta).toBe('/monitoreo/ficha/visita-9?plantillaId=pl-1');
+    expect(opciones.state.visit.id).toBe('visita-9');
+  });
+
   it('si la plantilla falla, avisa que no se encontró la ficha', async () => {
     findById.mockResolvedValue({ id: 'ficha-1', plantillaId: 'pl-1' });
     plantillaEstado = { isLoading: false, isError: true };

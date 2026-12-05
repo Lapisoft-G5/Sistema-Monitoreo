@@ -41,6 +41,11 @@ export function useHidratacionDeFicha({
     let fuente: FuenteDeEstado | null;
     if (initialState?.estado === 'FINALIZADO') {
       fuente = initialState;
+    } else if (local?.autoguardadoEn) {
+      // Autoguardado local: son ediciones posteriores al último guardado manual
+      // (que borra la marca), y la ficha del servidor no trae fecha de
+      // modificación con la que compararlo. Lo local, más reciente, gana entero.
+      fuente = local;
     } else if (initialState && local) {
       fuente = {
         ...local,

@@ -1,4 +1,8 @@
+import { toast } from 'sonner';
 import { reloadForNewVersion } from './chunk-reload';
+import { alCerrarseLaUltimaFicha, hayFichaAbierta, vaciarFichasAbiertas } from './ficha-abierta';
+
+const ID_AVISO = 'pwa-version-nueva';
 
 /**
  * Configura la auto-actualización transparente de la PWA ante nuevos despliegues.
@@ -16,12 +20,38 @@ export function setupPwaAutoUpdate(): void {
 
   let hadPreviousController = Boolean(navigator.serviceWorker.controller);
 
+  // Con una ficha abierta la recarga se difiere hasta cerrarla.
+  let recargaPendiente = false;
+
+  alCerrarseLaUltimaFicha(() => {
+    if (!recargaPendiente) return;
+    recargaPendiente = false;
+    toast.dismiss(ID_AVISO);
+    reloadForNewVersion();
+  });
+
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadPreviousController) {
       hadPreviousController = true;
       return;
     }
-    reloadForNewVersion();
+    if (!hayFichaAbierta()) {
+      reloadForNewVersion();
+      return;
+    }
+    recargaPendiente = true;
+    toast.info('Hay una versión nueva del sistema. Se actualizará al cerrar la ficha.', {
+      id: ID_AVISO,
+      duration: Infinity,
+      action: {
+        label: 'Actualizar ahora',
+        onClick: () => {
+          vaciarFichasAbiertas();
+          recargaPendiente = false;
+          reloadForNewVersion();
+        },
+      },
+    });
   });
 
   navigator.serviceWorker.ready

@@ -6,6 +6,7 @@ import { useUser } from '@entities/model-user';
 import { Card } from '@/shared/ui/card';
 import { AvisoDeError } from '@shared/ui/AvisoDeError';
 import { useHidratacionDeFicha } from '../hooks/use-hidratacion-de-ficha';
+import { useAutoguardadoLocal } from '../hooks/use-autoguardado-local';
 import { useAccionesDeFicha } from '../hooks/use-acciones-de-ficha';
 import { HistorialChart } from './HistorialChart';
 import { puedeEvaluarVisita, type Cronograma } from '@/entities/model-cronogramas';
@@ -151,6 +152,15 @@ export const LlenarFichaForm = ({
   });
 
   const isCompleted = initialState?.estado === 'FINALIZADO';
+
+  useAutoguardadoLocal({
+    activo: isOpen && !!visit && !!template && !isCompleted,
+    visitId: visit?.id,
+    templateId: template?.id,
+    tipoVisita: visit?.tipo,
+    estado,
+  });
+
   const isDirectivo = template?.tipoMonitoreo.toUpperCase().includes('DIRECTIVO');
   const esFichaDirectiva = !!isDirectivo;
 

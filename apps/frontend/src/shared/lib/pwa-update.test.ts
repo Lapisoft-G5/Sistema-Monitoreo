@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setupPwaAutoUpdate } from './pwa-update';
 import * as chunkReload from './chunk-reload';
+import { marcarFichaAbierta, marcarFichaCerrada } from './ficha-abierta';
+
+const { toastInfo, toastDismiss } = vi.hoisted(() => ({ toastInfo: vi.fn(), toastDismiss: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { info: toastInfo, dismiss: toastDismiss } }));
 
 describe('setupPwaAutoUpdate', () => {
   let reloadSpy: ReturnType<typeof vi.spyOn>;
@@ -122,5 +126,66 @@ describe('setupPwaAutoUpdate', () => {
     expect(mockRegistration.update).toHaveBeenCalledTimes(2);
 
     addDocListenerSpy.mockRestore();
+  });
+
+  describe('con una ficha abierta', () => {
+    const vaciar = vi.fn();
+    const listeners: Record<string, () => void> = {};
+
+    beforeEach(() => {
+      toastInfo.mockClear();
+      vaciar.mockClear();
+      Object.defineProperty(navigator, 'serviceWorker', {
+        value: {
+          controller: { state: 'activated' },
+          addEventListener: vi.fn((event: string, cb: () => void) => {
+            listeners[event] = cb;
+          }),
+          ready: Promise.resolve(mockRegistration),
+        },
+        configurable: true,
+        writable: true,
+      });
+      setupPwaAutoUpdate();
+    });
+
+    afterEach(() => marcarFichaCerrada(vaciar));
+
+    it('controllerchange no recarga y muestra el aviso; al cerrar la ficha recarga', () => {
+      marcarFichaAbierta(vaciar);
+      listeners.controllerchange?.();
+
+      expect(reloadSpy).not.toHaveBeenCalled();
+      expect(toastInfo).toHaveBeenCalledWith(
+        'Hay una versión nueva del sistema. Se actualizará al cerrar la ficha.',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Actualizar ahora' }) }),
+      );
+
+      marcarFichaCerrada(vaciar);
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('«Actualizar ahora» fuerza el autoguardado y recarga', () => {
+      marcarFichaAbierta(vaciar);
+      listeners.controllerchange?.();
+      const opciones = toastInfo.mock.calls[0][1] as { action: { onClick: () => void } };
+
+      opciones.action.onClick();
+
+      expect(vaciar).toHaveBeenCalledTimes(1);
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('si no hay recarga pendiente, cerrar la ficha no recarga', () => {
+      marcarFichaAbierta(vaciar);
+      marcarFichaCerrada(vaciar);
+      expect(reloadSpy).not.toHaveBeenCalled();
+    });
+
+    it('sin ficha abierta recarga de inmediato y sin aviso', () => {
+      listeners.controllerchange?.();
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(toastInfo).not.toHaveBeenCalled();
+    });
   });
 });

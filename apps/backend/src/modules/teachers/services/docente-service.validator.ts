@@ -125,10 +125,11 @@ export function validateDirectorCannotBajaAltaDirector(
 export function validateJefeAreaCanAssign(cargoNombre: string): void {
   if (
     (cargoNombre as CargoNombre) !== CargoNombre.DIRECTOR &&
+    (cargoNombre as CargoNombre) !== CargoNombre.SUBDIRECTOR &&
     (cargoNombre as CargoNombre) !== CargoNombre.COORDINADOR_PEDAGOGICO
   ) {
     throw new ForbiddenException(
-      'El Responsable de Nivel solo puede registrar directores y coordinadores pedagógicos.',
+      'El Responsable de Nivel solo puede registrar directores, subdirectores y coordinadores pedagógicos.',
     );
   }
 }
@@ -145,10 +146,11 @@ export async function validateJefeAreaCanManageDocente(
       if (
         currentCargo &&
         (currentCargo.nombre as CargoNombre) !== CargoNombre.DIRECTOR &&
+        (currentCargo.nombre as CargoNombre) !== CargoNombre.SUBDIRECTOR &&
         (currentCargo.nombre as CargoNombre) !== CargoNombre.COORDINADOR_PEDAGOGICO
       ) {
         throw new ForbiddenException(
-          'El Responsable de Nivel solo puede gestionar directores y coordinadores pedagógicos.',
+          'El Responsable de Nivel solo puede gestionar directores, subdirectores y coordinadores pedagógicos.',
         );
       }
     }

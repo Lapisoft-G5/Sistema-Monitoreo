@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Sidebar } from './sidebar';
 import { RoleCode } from '@sistema-monitoreo/shared-contracts';
@@ -9,6 +9,7 @@ const mockUser: {
   role: RoleCode;
   institucion: string;
   institucionNivel?: string;
+  docenteId?: string;
 } = {
   id: 'u-1',
   role: RoleCode.DIRECTOR_INSTITUCION,
@@ -44,6 +45,7 @@ describe('Sidebar - Estructura de Navegación Mejorada', () => {
   it('muestra secciones ordenadas y sin duplicidad para Director de I.E.', () => {
     mockUser.role = RoleCode.DIRECTOR_INSTITUCION;
     mockUser.institucionNivel = 'Secundaria';
+    mockUser.docenteId = undefined;
 
     render(
       <MemoryRouter>
@@ -98,5 +100,45 @@ describe('Sidebar - Estructura de Navegación Mejorada', () => {
     // Debe mostrar directamente "Calendario" sin necesidad de acordeón de monitoreo
     expect(screen.getByText('Calendario')).toBeInTheDocument();
     expect(screen.getByText('Focos de Atención')).toBeInTheDocument();
+  });
+
+  describe('Reportes: Monitoreos Realizados para personal de I.E. evaluado', () => {
+    const abrirReportes = () => {
+      render(
+        <MemoryRouter>
+          <Sidebar />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByText('Reportes', { selector: 'span' }));
+    };
+
+    it.each([
+      RoleCode.DIRECTOR_INSTITUCION,
+      RoleCode.SUBDIRECTOR,
+      RoleCode.COORDINADOR_PEDAGOGICO,
+      RoleCode.JEFE_TALLER,
+    ])('%s con registro de docente ve «Monitoreos Realizados» y «Mis Fichas»', (role) => {
+      mockUser.role = role;
+      mockUser.institucionNivel = 'Secundaria';
+      mockUser.docenteId = 'd-1';
+      abrirReportes();
+
+      expect(screen.getByText('Monitoreos Realizados')).toBeInTheDocument();
+      expect(screen.getByText('Mis Fichas')).toBeInTheDocument();
+      expect(screen.queryByText('Fichas Completadas')).not.toBeInTheDocument();
+    });
+
+    it.each([RoleCode.ESPECIALISTA, RoleCode.JEFE_AREA, RoleCode.DIRECTOR_UGEL])(
+      '%s sin registro de docente no ve «Monitoreos Realizados» (ya ve la vista general)',
+      (role) => {
+        mockUser.role = role;
+        mockUser.institucionNivel = undefined;
+        mockUser.docenteId = undefined;
+        abrirReportes();
+
+        expect(screen.queryByText('Monitoreos Realizados')).not.toBeInTheDocument();
+        expect(screen.getByText('Fichas Completadas')).toBeInTheDocument();
+      },
+    );
   });
 });

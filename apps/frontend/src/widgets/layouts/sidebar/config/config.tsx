@@ -165,6 +165,9 @@ export const SIDEBAR_CONFIG: MenuCategory[] = [
     children: [
       { id: 'reportes_fichas', label: 'Fichas Completadas', path: '/reportes' },
       { id: 'reportes_analisis', label: 'Análisis de Desempeño', path: '/reportes/analisis' },
+      // Solo para quien en `/reportes` ve únicamente las fichas hechas a su persona
+      // (personal de I.E. con registro de docente): ver `sidebar.tsx`.
+      { id: 'monitoreo_reportes', label: 'Monitoreos Realizados', path: '/monitoreo/reportes' },
     ],
   },
 

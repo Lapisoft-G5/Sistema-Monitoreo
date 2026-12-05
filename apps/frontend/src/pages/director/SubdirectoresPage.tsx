@@ -12,11 +12,15 @@ import { fetchInstituciones } from '@features/institutions/institution-service';
 import { PAGINATION } from '@shared/config/constants';
 import type { Docente } from '@entities/model-docentes';
 import type { Institucion } from '@entities/model-instituciones';
+import { useCan, Capability } from '@shared/auth';
 import { tieneElCargo } from '@features/docentes/lib/padron-docentes';
 
 export const SubdirectoresPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  // Registrar, asignar y editar exigen `docentes:write`; el subdirector solo lee.
+  const { can } = useCan();
+  const puedeEscribir = can(Capability.DOCENTES_WRITE);
   const [subdirectores, setSubdirectores] = useState<Docente[]>([]);
   const [instituciones, setInstituciones] = useState<Institucion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,7 +63,8 @@ export const SubdirectoresPage = () => {
         title="Gestión de Subdirectores"
         description="Administración y asignación de Subdirectores de las instituciones educativas."
         action={
-          <div className="flex items-center gap-2">
+          puedeEscribir ? (
+            <div className="flex items-center gap-2">
             <Button
               variant="outline"
               onClick={() =>
@@ -83,7 +88,8 @@ export const SubdirectoresPage = () => {
               <PlusCircle className="w-[18px] h-[18px]" strokeWidth={2} />
               Asignar Subdirector
             </Button>
-          </div>
+            </div>
+          ) : undefined
         }
       />
 
@@ -102,10 +108,13 @@ export const SubdirectoresPage = () => {
         onView={(sub) =>
           navigate(`/instituciones/subdirectores/${sub.id}`, { state: { from: location.pathname } })
         }
-        onEdit={(sub) =>
-          navigate(`/instituciones/subdirectores/${sub.id}/editar`, {
-            state: { from: location.pathname },
-          })
+        onEdit={
+          puedeEscribir
+            ? (sub) =>
+                navigate(`/instituciones/subdirectores/${sub.id}/editar`, {
+                  state: { from: location.pathname },
+                })
+            : undefined
         }
       />
     </div>

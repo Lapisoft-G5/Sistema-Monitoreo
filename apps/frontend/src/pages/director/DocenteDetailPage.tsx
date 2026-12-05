@@ -141,13 +141,15 @@ export const DocenteDetailPage = () => {
             </span>
           )}
 
-          <Button
-            onClick={() => navigate(`${backPath}/${docente.id}/editar`, { state: { from: backPath } })}
-            className="flex items-center gap-2 font-bold cursor-pointer bg-primary text-white hover:bg-primary-hover"
-          >
-            <Edit className="h-[16px] w-[16px]" />
-            Editar Ficha
-          </Button>
+          {can(Capability.DOCENTES_WRITE) && (
+            <Button
+              onClick={() => navigate(`${backPath}/${docente.id}/editar`, { state: { from: backPath } })}
+              className="flex items-center gap-2 font-bold cursor-pointer bg-primary text-white hover:bg-primary-hover"
+            >
+              <Edit className="h-[16px] w-[16px]" />
+              Editar Ficha
+            </Button>
+          )}
         </div>
       </div>
 

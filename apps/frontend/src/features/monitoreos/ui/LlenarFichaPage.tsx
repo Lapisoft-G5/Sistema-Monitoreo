@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import type { Cronograma } from '@entities/model-cronogramas';
 import {
@@ -11,7 +12,9 @@ import { usePlantillasList } from '@entities/model-plantillas/use-plantillas-api
 import { useCronogramasData } from '@features/cronogramas/hooks/use-cronogramas-data';
 import { useUser } from '@entities/model-user';
 import { useScope } from '@shared/auth';
-import type { DatosFicha } from '../lib/ficha-estado';
+import { ErrorDeApi } from '@shared/config/api';
+import { fichasApi } from '../api/fichas.api';
+import { fichaAEstadoFormulario, type DatosFicha } from '../lib/ficha-estado';
 import { useFichaPersistence, type PlantillaVersionada } from '../hooks/use-ficha-persistence';
 import { LlenarFichaForm } from './LlenarFichaForm';
 import { MigracionPlantillaFicha } from './MigracionPlantillaFicha';
@@ -124,6 +127,51 @@ export const LlenarFichaPage = () => {
   // ILA-0046: la plantilla en uso pasó a Histórico mientras se llenaba la ficha; se ofrece migrar.
   const [migracionContext, setMigracionContext] = useState<PlantillaVersionada | null>(null);
 
+  /**
+   * Ficha fresca del servidor, consultada SIEMPRE al abrir. La caché de
+   * `fichasDeVisita` que llega por `location.state` puede estar vieja (guardado
+   * desde otro equipo) o no existir (enlace directo, pestaña nueva); decidir con
+   * ella pisaría datos. Clave propia, sin caché ni refetch: la base de
+   * comparación del autoguardado no puede cambiar con la ficha ya abierta.
+   * `networkMode: 'always'` evita que sin red la consulta quede en pausa y la
+   * pantalla no abra nunca.
+   */
+  const plantillaIdFicha = template?.id;
+  const consultaServidor = useQuery({
+    queryKey: ['ficha-apertura', visitaId, plantillaIdFicha],
+    queryFn: () =>
+      plantillaIdFicha
+        ? fichasApi.findByVisitaYPlantilla(visitaId!, plantillaIdFicha)
+        : fichasApi.findByVisita(visitaId!),
+    enabled: !!visitaId && !!visit && !!template,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    networkMode: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: 'always',
+  });
+
+  // `null`: servidor confirmado sin ficha; `undefined`: se desconoce (sin red o error).
+  const initialState: DatosFicha | null | undefined = useMemo(() => {
+    if (consultaServidor.isSuccess) {
+      return consultaServidor.data ? fichaAEstadoFormulario(consultaServidor.data) : null;
+    }
+    if (consultaServidor.isError) {
+      const error = consultaServidor.error;
+      if (error instanceof ErrorDeApi && error.estado === 404) return null;
+      return initialStateFromState;
+    }
+    return initialStateFromState;
+  }, [
+    consultaServidor.isSuccess,
+    consultaServidor.isError,
+    consultaServidor.data,
+    consultaServidor.error,
+    initialStateFromState,
+  ]);
+
   const { guardarBorrador, finalizar } = useFichaPersistence({
     plantillaId: template?.id,
     onPersistido: volver,
@@ -139,6 +187,16 @@ export const LlenarFichaPage = () => {
   // Mientras se hidrata el cache de IndexedDB
   const cargando = (!visit && cargandoCronogramas) || (!template && cargandoPlantillas);
   if (cargando) {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center py-24 text-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
+        <p className="text-sm font-medium text-text-muted">Cargando ficha de monitoreo…</p>
+      </div>
+    );
+  }
+
+  // No se hidrata hasta que la consulta resuelva: antes sería decidir con `undefined`.
+  if (visit && template && consultaServidor.isPending) {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center py-24 text-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
@@ -171,7 +229,7 @@ export const LlenarFichaPage = () => {
         onClose={volver}
         visit={visit}
         template={template}
-        initialState={initialStateFromState}
+        initialState={initialState}
         onSave={guardarBorrador}
         onFinalize={finalizar}
       />

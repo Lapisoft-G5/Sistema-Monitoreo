@@ -99,6 +99,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, MenuItem[]> = {
     'reportes_fichas',
     'reportes_analisis',
     'monitoreo_reportes',
+    'solicitudes_visita',
     'mi_firma',
   ],
 
@@ -159,6 +160,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, MenuItem[]> = {
     'reportes_fichas',
     'reportes_analisis',
     'monitoreo_reportes',
+    'solicitudes_visita',
     'mi_firma',
   ],
 

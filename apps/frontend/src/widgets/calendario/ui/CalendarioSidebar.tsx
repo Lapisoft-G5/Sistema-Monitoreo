@@ -19,7 +19,7 @@ import {
 } from '@/features/reprogramaciones';
 import { useQuery } from '@tanstack/react-query';
 import { fichasApi } from '@/features/monitoreos/api/fichas.api';
-import type { IFichaMonitoreo } from '@sistema-monitoreo/shared-contracts';
+import { RoleCode, type IFichaMonitoreo } from '@sistema-monitoreo/shared-contracts';
 import { SelectorVisitasDelDia } from './sidebar/SelectorVisitasDelDia';
 import { DetalleVisita } from './sidebar/DetalleVisita';
 import { AccionesVisita } from './sidebar/AccionesVisita';
@@ -83,7 +83,7 @@ export const CalendarioSidebar = ({
   );
 
   // Consulta de todas las fichas levantadas para esta visita (soporte de ficha dual/múltiple)
-  const { data: fichasDeVisita = [] } = useQuery<IFichaMonitoreo[]>({
+  const { data: fichasDeVisita = [], isSuccess: fichasCargadas } = useQuery<IFichaMonitoreo[]>({
     queryKey: ['fichas', 'visita', selectedVisit?.id],
     queryFn: async () => {
       if (!selectedVisit?.id) return [];
@@ -127,6 +127,7 @@ export const CalendarioSidebar = ({
       institucionUsuarioId: user.institucion,
       esInstitucion: isInstitution,
       esMonitorCampo: isMonitorCampo,
+      esSubdirector: user.role === RoleCode.SUBDIRECTOR,
       // El año de la VISITA, no el del calendario: una visita de 2026 que se
       // completa en 2027 se evalúa con el instrumento de 2026.
       anioVisita: new Date(selectedVisit.fechaHora).getFullYear(),
@@ -186,9 +187,12 @@ export const CalendarioSidebar = ({
    */
   const abrirPaginaDeFicha = (visit: Cronograma, template: Plantilla) => {
     const fichaExistente = fichasDeVisita.find((f) => f.plantillaId === template.id);
-    const initialState: DatosFicha | undefined = fichaExistente
+    // `null` solo si la consulta ya respondió y no hay ficha; antes se desconoce.
+    const initialState: DatosFicha | null | undefined = fichaExistente
       ? fichaAEstadoFormulario(fichaExistente)
-      : undefined;
+      : fichasCargadas
+        ? null
+        : undefined;
 
     navigate(`/monitoreo/ficha/${visit.id}?plantillaId=${template.id}`, {
       state: { visit, template, initialState },

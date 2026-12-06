@@ -281,3 +281,23 @@ describe('SolicitudesVisitaPage — lo que muestra cada solicitud', () => {
     expect(screen.getByText(/Luis Quispe/)).toBeInTheDocument();
   });
 });
+
+describe('SolicitudesVisitaPage — quien pidió la visita', () => {
+  it.each([RoleCode.ESPECIALISTA, RoleCode.JEFE_AREA, RoleCode.DIRECTOR_UGEL])(
+    '%s ve solo sus solicitudes (/mias) y sin acciones de gestión',
+    (rol) => {
+      estadoUsuario.user = { role: rol };
+      consultaGestor.data = { items: [solicitud({ id: 'ajena' })], pendientes: 1 };
+      consultaMias.data = {
+        items: [solicitud({ id: 'propia', motivo: 'Mi pedido de visita' })],
+        pendientes: 1,
+      };
+      render(<SolicitudesVisitaPage />);
+
+      expect(screen.getByText(/Mi pedido de visita/)).toBeInTheDocument();
+      expect(screen.queryByText(/quejas de los padres/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Rechazar/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Atender/i })).not.toBeInTheDocument();
+    },
+  );
+});

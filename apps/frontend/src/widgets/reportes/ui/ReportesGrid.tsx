@@ -172,10 +172,17 @@ export const ReportesGrid = ({
   useEffect(() => {
     if (!visitaAbierta || !plantillaActiva || !estadoDeLaFicha) return;
 
-    navigate(`/monitoreo/ficha/${visitaAbierta.id}?plantillaId=${plantillaActiva.id}`, {
-      state: { visit: visitaAbierta, template: plantillaActiva, initialState: estadoDeLaFicha },
+    // La ruta es por VISITA (cronograma). El listado del backend trae el id de la
+    // FICHA: con él la página consultaba una visita inexistente y abría vacía.
+    const visitaId = fichaDelBackend?.cronogramaId ?? visitaAbierta.id;
+    navigate(`/monitoreo/ficha/${visitaId}?plantillaId=${plantillaActiva.id}`, {
+      state: {
+        visit: { ...visitaAbierta, id: visitaId },
+        template: plantillaActiva,
+        initialState: estadoDeLaFicha,
+      },
     });
-  }, [visitaAbierta, plantillaActiva, estadoDeLaFicha, navigate]);
+  }, [visitaAbierta, plantillaActiva, estadoDeLaFicha, fichaDelBackend, navigate]);
 
   // Impresión directa del formato oficial (FichaPrintable)
   const [visitaParaImprimir, setVisitaParaImprimir] = useState<BackendReportVisit | null>(null);

@@ -3,7 +3,10 @@ import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Cronograma } from '@entities/model-cronogramas';
 import { FEATURES } from '@shared/config/features';
+import { ErrorDeApi } from '@shared/config/api';
 import { safeSetLocalStorage } from '@/shared/lib/utils';
+import { huellaDelServidor } from '../lib/huella-ficha';
+import { leerEstadoGuardado, type FuenteDeEstado } from '../lib/estado-formulario';
 import { fichaAEstadoFormulario, type DatosFicha } from '../lib/ficha-estado';
 import {
   finalizarFichaCompleta,
@@ -40,16 +43,11 @@ export interface PlantillaVersionada {
   plantillaVigenteNombre: string;
 }
 
-interface ErrorApiFicha {
-  response?: {
-    status?: number;
-    data?: {
-      code?: string;
-      plantillaVigenteId?: string;
-      plantillaVigenteNombre?: string;
-      message?: string;
-    };
-  };
+/** Campos del cuerpo del 409 por plantilla versionada. */
+interface CuerpoPlantillaVersionada {
+  code?: string;
+  plantillaVigenteId?: string;
+  plantillaVigenteNombre?: string;
   message?: string;
 }
 
@@ -93,9 +91,20 @@ export function useFichaPersistence({
       estadoLocal: 'BORRADOR' | 'FINALIZADO',
     ) => {
       await encolar(tipo, payload);
+      const clave = claveEstadoLocal(payload.visitId, plantillaId);
+      const previo = leerEstadoGuardado(localStorage.getItem(clave));
+      // Lo encolado aún no está en el servidor: el local se marca como más
+      // reciente y conserva la base anterior, para ganarle a la ficha vieja del
+      // servidor hasta que se sincronice.
       safeSetLocalStorage(
-        claveEstadoLocal(payload.visitId, plantillaId),
-        JSON.stringify({ ...payload.datos, estado: estadoLocal }),
+        clave,
+        JSON.stringify({
+          ...payload.datos,
+          estado: estadoLocal,
+          autoguardadoEn: previo?.autoguardadoEn ?? Date.now(),
+          base: previo?.base,
+          baseEn: previo?.baseEn,
+        }),
       );
       marcarEstadoVisita(payload.visitId, estadoLocal === 'FINALIZADO' ? 'COMPLETADO' : 'EN_PROCESO');
       toast.info(
@@ -115,19 +124,22 @@ export function useFichaPersistence({
    */
   const manejarFallo = useCallback(
     (error: unknown, visitId: string, accion: string) => {
-      const apiErr = error as ErrorApiFicha;
+      // El cliente (`request`) lanza `ErrorDeApi`: estado HTTP y cuerpo JSON.
+      const cuerpo = (error instanceof ErrorDeApi ? error.cuerpo : null) as CuerpoPlantillaVersionada | null;
 
-      if (apiErr?.response?.status === 409 && apiErr.response?.data?.code === 'PLANTILLA_VERSIONADA') {
+      if (error instanceof ErrorDeApi && error.estado === 409 && cuerpo?.code === 'PLANTILLA_VERSIONADA') {
         onPlantillaVersionada({
           visitId,
-          plantillaVigenteId: apiErr.response.data.plantillaVigenteId ?? null,
-          plantillaVigenteNombre: apiErr.response.data.plantillaVigenteNombre ?? 'Plantilla vigente',
+          plantillaVigenteId: cuerpo.plantillaVigenteId ?? null,
+          plantillaVigenteNombre: cuerpo.plantillaVigenteNombre ?? 'Plantilla vigente',
         });
         return;
       }
 
       const mensaje =
-        apiErr?.response?.data?.message ?? apiErr?.message ?? `Error desconocido al ${accion}.`;
+        cuerpo?.message ??
+        (error instanceof Error ? error.message : undefined) ??
+        `Error desconocido al ${accion}.`;
 
       // Antes era un `alert()`: bloqueaba la pestaña sobre una ficha a medio
       // llenar y desaparecía al aceptarlo. El aviso dura lo suficiente para
@@ -146,10 +158,26 @@ export function useFichaPersistence({
       try {
         await guardarBorradorFicha(payload);
         if (!FEATURES.apiOnly) {
-          safeSetLocalStorage(
-            claveEstadoLocal(visitId, plantillaId),
-            JSON.stringify({ ...datos, estado: 'BORRADOR' }),
-          );
+          const clave = claveEstadoLocal(visitId, plantillaId);
+          const previo = leerEstadoGuardado(localStorage.getItem(clave));
+          // La base pasa a ser lo que quedó en el servidor, releído y huellado por
+          // la misma ruta que la hidratación (el backend puede normalizar lo
+          // enviado). Si la relectura falla se deja la base anterior: es lo seguro.
+          let base: Pick<FuenteDeEstado, 'base' | 'baseEn'> = {
+            base: previo?.base,
+            baseEn: previo?.baseEn,
+          };
+          try {
+            const { fichasApi } = await import('@/features/monitoreos/api/fichas.api');
+            const releida = plantillaId
+              ? await fichasApi.findByVisitaYPlantilla(visitId, plantillaId)
+              : await fichasApi.findByVisita(visitId);
+            if (releida) base = { base: huellaDelServidor(releida), baseEn: Date.now() };
+          } catch (error) {
+            console.warn('No se pudo releer la ficha para fijar la base del autoguardado:', error);
+          }
+          // Sin marca de autoguardado: lo guardado ya está en el servidor.
+          safeSetLocalStorage(clave, JSON.stringify({ ...datos, estado: 'BORRADOR', ...base }));
         }
         await qc.invalidateQueries({ queryKey: ['fichas'] });
         await qc.invalidateQueries({ queryKey: ['cronogramas'] });

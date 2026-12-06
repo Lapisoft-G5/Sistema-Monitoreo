@@ -4,7 +4,10 @@ import { LoggerModule } from 'nestjs-pino';
 import { validate } from './config/env.validation.js';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { ThrottlePorUsuarioGuard } from './shared/guards/throttle-por-usuario.guard.js';
+import {
+  OPCIONES_THROTTLER,
+  ThrottlePorUsuarioGuard,
+} from './shared/guards/throttle-por-usuario.guard.js';
 import { ScheduleModule } from '@nestjs/schedule';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { HealthModule } from './shared/health/health.module.js';
@@ -43,12 +46,7 @@ import { ArchivosModule } from './modules/archivos/archivos.module.js';
         autoLogging: false,
       },
     }),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 100,
-      },
-    ]),
+    ThrottlerModule.forRoot(OPCIONES_THROTTLER),
     ScheduleModule.forRoot(),
     EventEmitterModule.forRoot(),
     PrismaModule,

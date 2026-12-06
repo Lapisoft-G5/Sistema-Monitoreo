@@ -21,13 +21,14 @@ export function isChunkLoadError(error?: unknown): boolean {
  * Ejecuta una recarga completa del navegador para descargar el nuevo index.html
  * y el mapa actualizado de chunks, protegiendo contra loops infinitos con un cooldown.
  */
-export function reloadForNewVersion(): void {
+export function reloadForNewVersion(opciones: { ignorarEnfriamiento?: boolean } = {}): void {
   if (typeof window === 'undefined') return;
 
   const lastReload = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
   const now = Date.now();
 
-  if (now - lastReload > COOLDOWN_MS) {
+  // Una acción explícita del usuario no queda anulada por el enfriamiento.
+  if (opciones.ignorarEnfriamiento || now - lastReload > COOLDOWN_MS) {
     sessionStorage.setItem(RELOAD_KEY, String(now));
     window.location.reload();
   }

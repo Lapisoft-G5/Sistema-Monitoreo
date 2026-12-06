@@ -110,6 +110,7 @@ export abstract class CronogramaRepository {
     tipoMonitoreo: TipoMonitoreo,
     anio: number,
     monitorId: string,
+    institucionId: string,
   ): Promise<string | null>;
   /**
    * El estado de las tres entidades que intervienen en una visita.

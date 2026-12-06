@@ -68,6 +68,16 @@ type ContextoPersistido = Partial<NonNullable<DatosFicha['contexto']>>;
 export type FuenteDeEstado = Partial<Omit<DatosFicha, 'contexto'>> & {
   contexto?: ContextoPersistido | null;
   estado?: string;
+  /**
+   * Marca de tiempo (ms) del autoguardado local. Solo la escribe el autoguardado;
+   * un guardado manual o el cierre la omiten. Su presencia significa «hay cambios
+   * locales posteriores al último guardado en el servidor».
+   */
+  autoguardadoEn?: number;
+  /** Huella (`huellaDeFicha`) del estado del servidor del que parten los cambios locales. */
+  base?: string;
+  /** Cuándo se fijó `base` (ms); distingue lo escrito en esta sesión de lo de sesiones previas. */
+  baseEn?: number;
 };
 
 /** Rellena con vacíos lo que la fuente no traiga. */

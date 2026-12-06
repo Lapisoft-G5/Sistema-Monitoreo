@@ -50,6 +50,10 @@ export const ReportesPage = () => {
   // fichas, aunque no comparta con los monitores de campo el resto de reglas
   // (por ejemplo, sí decide sobre reprogramaciones y ellos no).
   const esAutorDeFichas = isMonitorCampo || user?.role === RoleCode.DIRECTOR_INSTITUCION;
+  // El director y el subdirector ven en «Monitoreos Realizados» las fichas de toda
+  // su I.E. (las de la UGEL incluidas), no solo las que ellos levantaron.
+  const esDirectivoDeIE =
+    user?.role === RoleCode.DIRECTOR_INSTITUCION || user?.role === RoleCode.SUBDIRECTOR;
   
   const { can } = useCan();
   // La vista «mis reportes» (isEvaluatedView) se sirve solo de `fichasCompletadas`,
@@ -299,16 +303,20 @@ export const ReportesPage = () => {
             title={
               isEvaluatedView
                 ? 'Mis Reportes de Monitoreo'
-                : esAutorDeFichas
-                  ? 'Fichas de Monitoreo Completadas'
-                  : 'Fichas Completadas en Cuadrícula'
+                : esDirectivoDeIE
+                  ? 'Monitoreos Realizados'
+                  : esAutorDeFichas
+                    ? 'Fichas de Monitoreo Completadas'
+                    : 'Fichas Completadas en Cuadrícula'
             }
             description={
               isEvaluatedView
                 ? 'Bandeja para visualizar y descargar las fichas técnicas de los monitoreos realizados a su persona.'
-                : esAutorDeFichas
-                  ? 'Bandeja consolidada para auditar y descargar las fichas técnicas de monitoreo completadas por usted.'
-                  : 'Bandeja consolidada para auditar y descargar las fichas técnicas de monitoreo completadas por los especialistas.'
+                : esDirectivoDeIE
+                  ? 'Bandeja consolidada para auditar y descargar las fichas técnicas de monitoreo realizadas en su institución educativa.'
+                  : esAutorDeFichas
+                    ? 'Bandeja consolidada para auditar y descargar las fichas técnicas de monitoreo completadas por usted.'
+                    : 'Bandeja consolidada para auditar y descargar las fichas técnicas de monitoreo completadas por los especialistas.'
             }
           />
         </div>

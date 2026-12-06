@@ -49,6 +49,14 @@ vi.mock('../hooks/use-ficha-persistence', () => ({
   }),
 }));
 
+// La página consulta la ficha del servidor al abrir; aquí no hay ficha.
+vi.mock('../api/fichas.api', () => ({
+  fichasApi: {
+    findByVisita: () => Promise.resolve(null),
+    findByVisitaYPlantilla: () => Promise.resolve(null),
+  },
+}));
+
 describe('LlenarFichaPage', () => {
   let queryClient: QueryClient;
 
@@ -92,7 +100,7 @@ describe('LlenarFichaPage', () => {
     });
   });
 
-  it('abre la ficha inmediatamente si viene con location.state', () => {
+  it('abre la ficha sin esperar al calendario si viene con location.state', async () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter
@@ -110,7 +118,7 @@ describe('LlenarFichaPage', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByTestId('llenar-ficha-form')).toBeInTheDocument();
+    expect(await screen.findByTestId('llenar-ficha-form')).toBeInTheDocument();
     expect(screen.getByText('Visita: v-100')).toBeInTheDocument();
     expect(screen.getByText('Plantilla: tpl-200')).toBeInTheDocument();
     expect(screen.getByText('Docente: María López')).toBeInTheDocument();

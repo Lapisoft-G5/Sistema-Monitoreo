@@ -5,6 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorDeApi } from '@shared/config/api';
 import { toFichaError } from './use-ficha-monitoreo';
 import { useFichaPersistence } from './use-ficha-persistence';
+import { huellaDeFicha, huellaDelServidor } from '../lib/huella-ficha';
+import { fichaAEstadoFormulario } from '../lib/ficha-estado';
+
+vi.mock('@features/offline/outbox', () => ({ encolar: vi.fn() }));
 
 /**
  * Pruebas de la recuperación de una ficha ya cerrada.
@@ -30,9 +34,13 @@ vi.mock('../lib/ficha-envio', () => ({
 }));
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
+const findByVisitaYPlantilla = vi.fn();
 
 vi.mock('@/features/monitoreos/api/fichas.api', () => ({
-  fichasApi: { findByVisita: (id: string) => findByVisita(id) as unknown },
+  fichasApi: {
+    findByVisita: (id: string) => findByVisita(id) as unknown,
+    findByVisitaYPlantilla: (id: string, pId: string) => findByVisitaYPlantilla(id, pId) as unknown,
+  },
 }));
 
 const CLAVE = (id: string) => `sistema-monitoreo:ficha-state:${id}`;
@@ -205,5 +213,111 @@ describe('toFichaError', () => {
 
     expect(e.status).toBeUndefined();
     expect(e.code).toBeUndefined();
+  });
+});
+
+describe('guardarBorrador: base del autoguardado', () => {
+  const datos = {
+    checkedAspects: {},
+    selectedLevels: {},
+    generalComments: 'Guardado en el servidor',
+  };
+
+  const hook = () =>
+    renderHook(
+      () =>
+        useFichaPersistence({
+          plantillaId: 'pl-1',
+          onPersistido: () => {},
+          onPlantillaVersionada: () => {},
+        }),
+      { wrapper: envoltorio },
+    ).result.current;
+
+  const CLAVE_LOCAL = 'sistema-monitoreo:ficha-state:v-1:pl-1';
+  const fichaServidor = (observaciones: string) => ({
+    id: 'f-1',
+    observaciones,
+    sugerencias: '',
+    compromisos: '',
+    respuestasDesempeno: [],
+    respuestasAspecto: [],
+    respuestasEjeItem: [],
+  });
+
+  it('la base tras guardar sale de la ficha releída, no de lo enviado, y se limpia la marca', async () => {
+    vi.mocked(guardarBorradorFicha).mockResolvedValue(undefined as never);
+    const releida = fichaServidor('Otro texto del servidor');
+    findByVisitaYPlantilla.mockResolvedValue(releida);
+    localStorage.setItem(
+      CLAVE_LOCAL,
+      JSON.stringify({ generalComments: 'viejo', autoguardadoEn: 1, base: 'vieja' }),
+    );
+
+    await hook().guardarBorrador('v-1', datos);
+
+    const local = JSON.parse(localStorage.getItem(CLAVE_LOCAL)!);
+    expect(findByVisitaYPlantilla).toHaveBeenCalledWith('v-1', 'pl-1');
+    expect(local.base).toBe(huellaDelServidor(releida));
+    expect(local.base).not.toBe(huellaDeFicha(datos));
+    expect(local.autoguardadoEn).toBeUndefined();
+  });
+
+  it('un servidor que normaliza un campo da la misma huella al reabrir', async () => {
+    vi.mocked(guardarBorradorFicha).mockResolvedValue(undefined as never);
+    // El servidor recorta los espacios de lo enviado.
+    findByVisitaYPlantilla.mockResolvedValue(fichaServidor('Hola'));
+
+    await hook().guardarBorrador('v-1', { ...datos, generalComments: '  Hola  ' });
+
+    const local = JSON.parse(localStorage.getItem(CLAVE_LOCAL)!);
+    // Lo que calcula la hidratación al reabrir con la ficha del servidor.
+    const alReabrir = huellaDeFicha(fichaAEstadoFormulario(fichaServidor('Hola')));
+    expect(local.base).toBe(alReabrir);
+  });
+
+  it('si falla la relectura, la base no cambia y no se marca nada', async () => {
+    vi.mocked(guardarBorradorFicha).mockResolvedValue(undefined as never);
+    findByVisitaYPlantilla.mockRejectedValue(new Error('sin red'));
+    localStorage.setItem(
+      CLAVE_LOCAL,
+      JSON.stringify({ generalComments: 'viejo', autoguardadoEn: 1, base: 'anterior', baseEn: 5 }),
+    );
+
+    await hook().guardarBorrador('v-1', datos);
+
+    const local = JSON.parse(localStorage.getItem(CLAVE_LOCAL)!);
+    expect(local.base).toBe('anterior');
+    expect(local.baseEn).toBe(5);
+    expect(local.autoguardadoEn).toBeUndefined();
+    expect(local.generalComments).toBe('Guardado en el servidor');
+  });
+
+  describe('offline', () => {
+    it('al encolar conserva la marca de autoguardado y la base anterior', async () => {
+      vi.mocked(guardarBorradorFicha).mockRejectedValue(new Error('sin red'));
+      localStorage.setItem(
+        CLAVE_LOCAL,
+        JSON.stringify({ generalComments: 'V1', autoguardadoEn: 7, base: 'b1', baseEn: 5 }),
+      );
+
+      await hook().guardarBorrador('v-1', datos);
+
+      const local = JSON.parse(localStorage.getItem(CLAVE_LOCAL)!);
+      expect(local.generalComments).toBe('Guardado en el servidor');
+      expect(local.autoguardadoEn).toBe(7);
+      expect(local.base).toBe('b1');
+      expect(local.baseEn).toBe(5);
+    });
+
+    it('sin autoguardado previo, el envío encolado igual queda marcado para ganar al servidor', async () => {
+      vi.mocked(guardarBorradorFicha).mockRejectedValue(new Error('sin red'));
+
+      await hook().guardarBorrador('v-1', datos);
+
+      const local = JSON.parse(localStorage.getItem(CLAVE_LOCAL)!);
+      expect(typeof local.autoguardadoEn).toBe('number');
+      expect(local.base).toBeUndefined();
+    });
   });
 });

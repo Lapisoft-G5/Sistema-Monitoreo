@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { toast } from 'sonner';
 import { LlenarFichaPage } from './LlenarFichaPage';
 import { useHidratacionDeFicha } from '../hooks/use-hidratacion-de-ficha';
 import type { FuenteDeEstado } from '../lib/estado-formulario';
@@ -34,8 +33,6 @@ vi.mock('../api/fichas.api', () => ({
     findByVisitaYPlantilla: (id: string, pId: string) => findByVisitaYPlantilla(id, pId) as unknown,
   },
 }));
-
-vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }));
 
 // Formulario simulado que usa la hidratación real y muestra con qué se abrió.
 vi.mock('./LlenarFichaForm', () => ({
@@ -128,7 +125,7 @@ describe('LlenarFichaPage: consulta del servidor al abrir', () => {
     expect(findByVisitaYPlantilla).toHaveBeenCalledWith('v-100', 'tpl-200');
   });
 
-  it('caché vieja en el state y servidor con versión nueva: gana el servidor y avisa', async () => {
+  it('caché vieja en el state y servidor con versión nueva: se muestra el servidor sin borrar el local', async () => {
     const v1 = fichaAEstadoFormulario(fichaServidor('V1') as never);
     localStorage.setItem(
       CLAVE_LOCAL,
@@ -139,10 +136,7 @@ describe('LlenarFichaPage: consulta del servidor al abrir', () => {
     montar(conState(v1));
 
     expect(await screen.findByText('V2 desde otro equipo')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('otro equipo')),
-    );
-    expect(localStorage.getItem(CLAVE_LOCAL)).toBeNull();
+    expect(localStorage.getItem(CLAVE_LOCAL)).toContain('Local viejo');
   });
 
   it('consulta fallida por red con autoguardado local: gana el local sin borrarlo', async () => {
@@ -156,7 +150,6 @@ describe('LlenarFichaPage: consulta del servidor al abrir', () => {
 
     expect(await screen.findByText('Local sin subir')).toBeInTheDocument();
     expect(localStorage.getItem(CLAVE_LOCAL)).not.toBeNull();
-    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it('consulta fallida por red: usa el initialState del state si existe', async () => {

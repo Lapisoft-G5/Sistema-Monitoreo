@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { safeSetLocalStorage } from '@/shared/lib/utils';
 import { huellaDeFicha } from '../lib/huella-ficha';
 import { claveEstadoLocal, leerEstadoGuardado } from '../lib/estado-formulario';
 import type { FuenteDeEstado } from '../lib/estado-formulario';
@@ -10,6 +10,11 @@ import type { FuenteDeEstado } from '../lib/estado-formulario';
  * La fuente es el estado recibido, o el borrador local, o el formulario en
  * blanco. Un borrador ilegible se descarta: impedir abrir la ficha sería peor
  * que perderlo.
+ *
+ * Si hay un autoguardado y el servidor ya no es el que le sirvió de base, no se
+ * decide solo: se muestra el servidor, la copia local queda intacta en el
+ * navegador y se devuelve como `copiaEnConflicto` para que el usuario elija.
+ * Mientras tanto el autoguardado debe estar inactivo.
  *
  * Se ajusta durante el render en vez de diferirse con `setTimeout(…, 0)` dentro
  * de un efecto. La condición de «una vez por visita» queda escrita en el código
@@ -36,11 +41,13 @@ export function useHidratacionDeFicha({
 }: Opciones) {
   const [hidratadaPara, setHidratadaPara] = useState<string | null>(null);
   const claveHidratacion = `${visitaId ?? ''}:${templateId ?? ''}`;
+  const [copiaEnConflicto, setCopiaEnConflicto] = useState<FuenteDeEstado | null>(null);
 
   if (abierta && visitaId && hidratadaPara !== claveHidratacion) {
     setHidratadaPara(claveHidratacion);
     const local = leerEstadoGuardado(localStorage.getItem(claveEstadoLocal(visitaId, templateId)));
     let fuente: FuenteDeEstado | null;
+    let conflicto: FuenteDeEstado | null = null;
     if (initialState?.estado === 'FINALIZADO') {
       fuente = initialState;
     } else if (
@@ -56,12 +63,9 @@ export function useHidratacionDeFicha({
       // editar (misma huella): nadie guardó en otro lado. Lo local gana entero.
       fuente = local;
     } else if (local?.autoguardadoEn) {
-      // El servidor cambió desde otro equipo: manda el servidor, el autoguardado
-      // local se aparta para que no vuelva a ganar y se avisa sin bloquear.
-      localStorage.removeItem(claveEstadoLocal(visitaId, templateId));
-      queueMicrotask(() =>
-        toast.info('Esta ficha se actualizó desde otro equipo; se cargó la versión guardada.'),
-      );
+      // El servidor cambió (otro equipo, o un guardado a medias): se muestra,
+      // pero la copia local no se toca hasta que el usuario decida.
+      conflicto = local;
       fuente = initialState ?? null;
     } else if (initialState && local) {
       fuente = {
@@ -77,11 +81,36 @@ export function useHidratacionDeFicha({
     } else {
       fuente = initialState ?? local;
     }
+    setCopiaEnConflicto(conflicto);
     hidratar(fuente);
   }
 
   // Al cerrar se olvida, para que la próxima apertura vuelva a cargar.
   if (!abierta && hidratadaPara !== null) {
     setHidratadaPara(null);
+    setCopiaEnConflicto(null);
   }
+
+  /** Carga la copia local y la rebasa sobre el servidor actual, para que siga ganando. */
+  const recuperarCopiaLocal = () => {
+    if (!visitaId || !copiaEnConflicto) return;
+    // `BORRADOR`: el servidor no está cerrado y el autoguardado no pisa un `FINALIZADO`.
+    const copia: FuenteDeEstado = {
+      ...copiaEnConflicto,
+      estado: 'BORRADOR',
+      base: huellaDeFicha(initialState),
+      baseEn: Date.now(),
+    };
+    safeSetLocalStorage(claveEstadoLocal(visitaId, templateId), JSON.stringify(copia));
+    hidratar(copia);
+    setCopiaEnConflicto(null);
+  };
+
+  const descartarCopiaLocal = () => {
+    if (!visitaId) return;
+    localStorage.removeItem(claveEstadoLocal(visitaId, templateId));
+    setCopiaEnConflicto(null);
+  };
+
+  return { copiaEnConflicto, recuperarCopiaLocal, descartarCopiaLocal };
 }

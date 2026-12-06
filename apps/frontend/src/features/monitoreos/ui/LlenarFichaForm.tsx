@@ -31,6 +31,7 @@ import { ContextoDeAulaSeccion } from './ficha/ContextoDeAulaSeccion';
 import { PanelDesempenos } from './ficha/PanelDesempenos';
 import { ConsolidadoSeccion } from './ficha/ConsolidadoSeccion';
 import { PieDeFicha } from './ficha/PieDeFicha';
+import { ConflictoDeCopiaLocal } from './ficha/ConflictoDeCopiaLocal';
 import { VistaPreviaEvidencia } from './ficha/VistaPreviaEvidencia';
 import { CabeceraFicha, type PestanaFicha } from './ficha/CabeceraFicha';
 import { BannerDatosVisita } from './ficha/BannerDatosVisita';
@@ -97,13 +98,27 @@ export const LlenarFichaForm = ({
     observacionesEjeItem,
   } = estado;
 
+  const { copiaEnConflicto, recuperarCopiaLocal, descartarCopiaLocal } = useHidratacionDeFicha({
+    abierta: isOpen,
+    visitaId: visit?.id,
+    templateId: template?.id,
+    initialState,
+    hidratar,
+  });
+
   // La base del autoguardado: huella de la ficha del servidor tal como se cargó.
   const huellaBase = useMemo(
     () => (initialState === undefined ? null : huellaDeFicha(initialState)),
     [initialState],
   );
   const { alAutocompletar, guardarAhora } = useAutoguardadoLocal({
-    activo: isOpen && !!visit && !!template && initialState?.estado !== 'FINALIZADO',
+    // Con una copia local sin decidir no se escribe: la pisaría.
+    activo:
+      isOpen &&
+      !!visit &&
+      !!template &&
+      !copiaEnConflicto &&
+      initialState?.estado !== 'FINALIZADO',
     visitId: visit?.id,
     templateId: template?.id,
     tipoVisita: visit?.tipo,
@@ -134,14 +149,6 @@ export const LlenarFichaForm = ({
   // La ficha docente se imprime con el formulario oficial que genera el backend. Los
   // demás instrumentos siguen con la impresión del navegador hasta tener el suyo.
   const { imprimir: imprimirOficial, generando: generandoPdf } = useImprimirFichaOficial();
-
-  useHidratacionDeFicha({
-    abierta: isOpen,
-    visitaId: visit?.id,
-    templateId: template?.id,
-    initialState,
-    hidratar,
-  });
 
   // Autocompletar el contexto del aula lee el docente por id (`docentes:read`),
   // capacidad que el propio evaluado no tiene. Un docente que abre su ficha ya
@@ -448,6 +455,12 @@ export const LlenarFichaForm = ({
           yaFirmo={yaFirmo}
         />
       </Card>
+
+      <ConflictoDeCopiaLocal
+        abierto={!!copiaEnConflicto}
+        onRecuperar={recuperarCopiaLocal}
+        onDescartar={descartarCopiaLocal}
+      />
 
       <VistaPreviaEvidencia url={previewImageUrl} onCerrar={() => setPreviewImageUrl(null)} />
 

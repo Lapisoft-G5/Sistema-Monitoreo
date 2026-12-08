@@ -273,7 +273,9 @@ function cargarNexusPersonas() {
       const levelNorm = normalizarNivel(rawNivel);
 
       // Match IE (consistente con instituciones.js)
-      let found = iesBase.find((ie) => ie.normDistrito === normDist && ie.normNombre === normName);
+      let found = iesBase.find(
+        (ie) => ie.normDistrito === normDist && ie.nivel === levelNorm && ie.normNombre === normName,
+      );
       if (!found && num) {
         found = iesBase.find((ie) => ie.normDistrito === normDist && ie.nivel === levelNorm && ie.num === num);
       }

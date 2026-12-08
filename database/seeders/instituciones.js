@@ -128,7 +128,9 @@ function cargarTodasInstituciones() {
       const levelNorm = normalizarNivel(rawNivel);
 
       // Intento de match con IEs base
-      let found = ieListMapped.find((ie) => ie.normDistrito === normDist && ie.normNombre === normName);
+      let found = ieListMapped.find(
+        (ie) => ie.normDistrito === normDist && ie.nivelEducativo === levelNorm && ie.normNombre === normName,
+      );
 
       if (!found && num) {
         found = ieListMapped.find((ie) => ie.normDistrito === normDist && ie.nivelEducativo === levelNorm && ie.num === num);

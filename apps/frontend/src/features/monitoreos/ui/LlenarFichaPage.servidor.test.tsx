@@ -242,6 +242,15 @@ describe('LlenarFichaPage: caché restaurada de IndexedDB tras recargar', () => 
     expect(await screen.findByText('Comentario viejo')).toBeInTheDocument();
   });
 
+  it('carga en frío sin state, caché restaurada y falla de red: hidrata con la caché, no en blanco', async () => {
+    findByVisitaYPlantilla.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    montar(conState(undefined), fichaServidor('Comentario restaurado'));
+
+    expect(await screen.findByText('Comentario restaurado')).toBeInTheDocument();
+    expect(screen.queryByText('vacia')).not.toBeInTheDocument();
+  });
+
   it('guardado a medias con caché vieja: aparece el conflicto de la copia local', async () => {
     const viejo = fichaAEstadoFormulario(fichaServidor('Viejo') as never);
     localStorage.setItem(

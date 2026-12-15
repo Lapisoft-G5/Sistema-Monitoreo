@@ -163,7 +163,11 @@ export const LlenarFichaPage = () => {
     if (consultaServidor.isError) {
       const error = consultaServidor.error;
       if (error instanceof ErrorDeApi && error.estado === 404) return null;
-      return initialStateFromState;
+      // Sin red: la consulta conserva los datos restaurados de IndexedDB; en una
+      // carga en frío no hay `location.state`, y sin esto la ficha abriría en blanco.
+      return consultaServidor.data
+        ? fichaAEstadoFormulario(consultaServidor.data)
+        : initialStateFromState;
     }
     return initialStateFromState;
   }, [

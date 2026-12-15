@@ -205,7 +205,11 @@ export const LlenarFichaPage = () => {
   // Tras recargar, el persister restaura la consulta desde IndexedDB: `isPending`
   // ya es falso pero los datos son viejos. Con red solo vale lo traído tras montar;
   // si el refetch falla (sin red) la consulta pasa a error y se usa la caché.
-  const datosRestaurados = consultaServidor.isSuccess && !consultaServidor.isFetchedAfterMount;
+  // La consulta también puede restaurarse en `error` (quedó así tras abrir sin red):
+  // `isFetchedAfterMount` cuenta aciertos y fallos, así que la espera cubre ambos.
+  const datosRestaurados =
+    (consultaServidor.isSuccess || consultaServidor.isError) &&
+    !consultaServidor.isFetchedAfterMount;
   if (visit && template && (consultaServidor.isPending || datosRestaurados)) {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center py-24 text-center">

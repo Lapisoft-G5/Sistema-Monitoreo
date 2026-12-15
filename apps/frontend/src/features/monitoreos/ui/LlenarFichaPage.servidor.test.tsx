@@ -99,9 +99,27 @@ const fichaServidor = (observaciones: string, estado = 'BORRADOR') => ({
 const CLAVE_APERTURA = ['ficha-apertura', 'v-100', 'tpl-200'];
 
 // `cacheViejo` simula la consulta restaurada desde IndexedDB al recargar la página.
-const montar = (state?: Record<string, unknown>, cacheViejo?: unknown) => {
+// `cacheConError` simula la consulta restaurada en `status: 'error'` con datos viejos
+// (quedó así tras abrir la ficha en frío sin red).
+const montar = (
+  state?: Record<string, unknown>,
+  cacheViejo?: unknown,
+  cacheConError?: unknown,
+) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (cacheViejo !== undefined) client.setQueryData(CLAVE_APERTURA, cacheViejo);
+  if (cacheConError !== undefined) {
+    client.getQueryCache().build(client, { queryKey: CLAVE_APERTURA }).setState({
+      data: cacheConError,
+      dataUpdateCount: 1,
+      dataUpdatedAt: 1,
+      error: new TypeError('Failed to fetch'),
+      errorUpdateCount: 1,
+      errorUpdatedAt: 2,
+      status: 'error',
+      fetchStatus: 'idle',
+    });
+  }
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter
@@ -263,5 +281,36 @@ describe('LlenarFichaPage: caché restaurada de IndexedDB tras recargar', () => 
 
     expect(await screen.findByTestId('conflicto')).toHaveTextContent('Copia local');
     expect(screen.getByTestId('hidratada')).toHaveTextContent('Guardado a medias');
+  });
+
+  it('caché restaurada en error con datos y respuesta fresca: hidrata con lo fresco, no con lo viejo', async () => {
+    findByVisitaYPlantilla.mockResolvedValue(fichaServidor('Comentario nuevo'));
+
+    montar(conState(undefined), undefined, fichaServidor('Comentario viejo'));
+
+    expect(await screen.findByText('Comentario nuevo')).toBeInTheDocument();
+    expect(screen.queryByText('Comentario viejo')).not.toBeInTheDocument();
+  });
+
+  it('caché restaurada en error con datos: no hidrata mientras llega la respuesta fresca', async () => {
+    let resolver: (v: unknown) => void = () => {};
+    findByVisitaYPlantilla.mockReturnValue(new Promise((r) => (resolver = r)));
+
+    montar(conState(undefined), undefined, fichaServidor('Comentario viejo'));
+
+    expect(screen.getByText('Cargando ficha de monitoreo…')).toBeInTheDocument();
+    expect(screen.queryByTestId('hidratada')).not.toBeInTheDocument();
+
+    resolver(fichaServidor('Comentario nuevo'));
+    expect(await screen.findByText('Comentario nuevo')).toBeInTheDocument();
+  });
+
+  it('caché restaurada en error con datos y otra falla de red: cae a los datos restaurados', async () => {
+    findByVisitaYPlantilla.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    montar(conState(undefined), undefined, fichaServidor('Comentario restaurado'));
+
+    expect(await screen.findByText('Comentario restaurado')).toBeInTheDocument();
+    expect(screen.queryByText('vacia')).not.toBeInTheDocument();
   });
 });

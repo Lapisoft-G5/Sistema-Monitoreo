@@ -163,7 +163,11 @@ export const LlenarFichaPage = () => {
     if (consultaServidor.isError) {
       const error = consultaServidor.error;
       if (error instanceof ErrorDeApi && error.estado === 404) return null;
-      return initialStateFromState;
+      // Sin red: la consulta conserva los datos restaurados de IndexedDB; en una
+      // carga en frío no hay `location.state`, y sin esto la ficha abriría en blanco.
+      return consultaServidor.data
+        ? fichaAEstadoFormulario(consultaServidor.data)
+        : initialStateFromState;
     }
     return initialStateFromState;
   }, [
@@ -198,7 +202,15 @@ export const LlenarFichaPage = () => {
   }
 
   // No se hidrata hasta que la consulta resuelva: antes sería decidir con `undefined`.
-  if (visit && template && consultaServidor.isPending) {
+  // Tras recargar, el persister restaura la consulta desde IndexedDB: `isPending`
+  // ya es falso pero los datos son viejos. Con red solo vale lo traído tras montar;
+  // si el refetch falla (sin red) la consulta pasa a error y se usa la caché.
+  // La consulta también puede restaurarse en `error` (quedó así tras abrir sin red):
+  // `isFetchedAfterMount` cuenta aciertos y fallos, así que la espera cubre ambos.
+  const datosRestaurados =
+    (consultaServidor.isSuccess || consultaServidor.isError) &&
+    !consultaServidor.isFetchedAfterMount;
+  if (visit && template && (consultaServidor.isPending || datosRestaurados)) {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center py-24 text-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />

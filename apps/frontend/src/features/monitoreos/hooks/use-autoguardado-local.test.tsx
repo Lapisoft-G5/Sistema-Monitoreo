@@ -8,9 +8,6 @@ import {
 } from '../lib/estado-formulario';
 import { huellaDeFicha } from '../lib/huella-ficha';
 import { hayFichaAbierta } from '@/shared/lib/ficha-abierta';
-const { toastInfo } = vi.hoisted(() => ({ toastInfo: vi.fn() }));
-vi.mock('sonner', () => ({ toast: { info: toastInfo } }));
-
 import { useAutoguardadoLocal, RETARDO_AUTOGUARDADO_MS } from './use-autoguardado-local';
 import { useHidratacionDeFicha } from './use-hidratacion-de-ficha';
 
@@ -226,8 +223,6 @@ describe('hidratación: local frente a servidor', () => {
 
   const SERVIDOR = { estado: 'BORRADOR', generalComments: 'servidor' } as FuenteDeEstado;
 
-  beforeEach(() => toastInfo.mockClear());
-
   it('mismo servidor del que partió el autoguardado: gana el local', () => {
     localStorage.setItem(
       CLAVE,
@@ -240,10 +235,9 @@ describe('hidratación: local frente a servidor', () => {
     );
     const fuente = hidratarCon(SERVIDOR);
     expect(fuente.generalComments).toBe('local nuevo');
-    expect(toastInfo).not.toHaveBeenCalled();
   });
 
-  it('servidor cambiado desde otro equipo: gana el servidor, se avisa y se aparta el local', async () => {
+  it('servidor cambiado: se muestra el servidor y la copia local se conserva', () => {
     localStorage.setItem(
       CLAVE,
       JSON.stringify({
@@ -255,11 +249,7 @@ describe('hidratación: local frente a servidor', () => {
     );
     const fuente = hidratarCon(SERVIDOR);
     expect(fuente.generalComments).toBe('servidor');
-    await Promise.resolve();
-    expect(toastInfo).toHaveBeenCalledWith(
-      'Esta ficha se actualizó desde otro equipo; se cargó la versión guardada.',
-    );
-    expect(localStorage.getItem(CLAVE)).toBeNull();
+    expect(localStorage.getItem(CLAVE)).toContain('local viejo');
   });
 
   it('sin ficha en el servidor la base es la huella de vacío y gana el local', () => {
@@ -289,7 +279,7 @@ describe('hidratación: local frente a servidor', () => {
     expect(fuente.generalComments).toBe('final');
   });
 
-  it('servidor desconocido (undefined) con autoguardado: gana el local, sin borrar ni avisar', () => {
+  it('servidor desconocido (undefined) con autoguardado: gana el local, sin borrar', () => {
     localStorage.setItem(
       CLAVE,
       JSON.stringify({ generalComments: 'local', autoguardadoEn: Date.now(), base: 'otra' }),
@@ -297,19 +287,16 @@ describe('hidratación: local frente a servidor', () => {
     const fuente = hidratarCon(undefined);
     expect(fuente.generalComments).toBe('local');
     expect(localStorage.getItem(CLAVE)).not.toBeNull();
-    expect(toastInfo).not.toHaveBeenCalled();
   });
 
-  it('servidor confirmado sin ficha (null) y base distinta: gana el servidor vacío con aviso', async () => {
+  it('servidor confirmado sin ficha (null) y base distinta: se muestra vacío sin borrar el local', () => {
     localStorage.setItem(
       CLAVE,
       JSON.stringify({ generalComments: 'local', autoguardadoEn: Date.now(), base: 'otra' }),
     );
     const fuente = hidratarCon(null);
     expect(fuente).toBeNull();
-    await Promise.resolve();
-    expect(toastInfo).toHaveBeenCalled();
-    expect(localStorage.getItem(CLAVE)).toBeNull();
+    expect(localStorage.getItem(CLAVE)).not.toBeNull();
   });
 
   it('servidor confirmado sin ficha (null) y base de vacío: gana el local', () => {
